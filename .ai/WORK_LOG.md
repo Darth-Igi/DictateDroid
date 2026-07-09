@@ -2,10 +2,10 @@
 
 ## Current state
 
-Phase P3 complete — model selection & validation done (SAF picker + persisted URI, shared
-`ModelHelper` validity check, invalid-model banner in settings with pick-time rejection).
-Next: Phase P4 (IME shell & registration, starting P4.1) — also P6.1 (vendor whisper.cpp)
-is unblocked. Plan P4 via JOB_PLAN_TASK.md.
+Phase P4 (IME shell & registration) complete — Voxscribe works as a voice IME at the shell
+level (registered, panel, buttons, emulator handoff verified with HeliBoard). Next: P5.1 (mic
+permission & recording) — P6.1 (vendor whisper.cpp) also unblocked. Both already planned;
+implement via JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -16,6 +16,8 @@ is unblocked. Plan P4 via JOB_PLAN_TASK.md.
   voice IME can fail depending on how the calling keyboard switched to it
   (florisboard#2684). Verify during P4.3/P4.4; fallback is tuning subtype
   flags, not custom switching logic.
+- **Input-view layout polish:** `input_view.xml` margins/placement are rough;
+  user will hand-tune directly in Android Studio (part of the P7.4 styling pass).
 - **Model recommendation may age:** download guidance (P2.3) names
   `ggerganov/whisper.cpp` on Hugging Face and specific q5_1 files — re-check
   before release that these are still the canonical hosts/names.
@@ -67,6 +69,83 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — Phase P4 complete
+- Outcome: done
+- Summary: IME shell built and verified — Voxscribe registered as a voice IME
+  (`method.xml` voice subtype), full input panel via `InputViewLayoutHolder`
+  (Extended FAB mic + corner icon buttons + `gone` controls + V2 seam), settings
+  & return-to-keyboard buttons wired, mic-button handoff round trip verified on
+  the emulator with HeliBoard. Settings gained a Setup category (enable keyboard
+  + IME picker).
+- Open issues carried forward: physical-device handoff (GrapheneOS + OpenBoard) +
+  Android-14 switch-back quirk (manual, pre-release); input-view margins/placement
+  rough (hand-tune in Android Studio, folds into P7.4); plus existing items
+  (androidx.preference maintenance-mode, AGP/compileSdk-37.1 warning,
+  model-recommendation names may age, SAF reboot-persistence check).
+
+### 2026-07-09 — P4.5 — Settings shortcut: enable Voxscribe as a keyboard
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/values/strings.xml` (Setup category + two title/summary pairs)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` (Setup PreferenceCategory below Model; two actions)
+- Notes:
+    - **Setup category placed last, below Model** (user choice over top placement).
+    - "Enable Voxscribe keyboard" → `startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))`, wrapped in `runCatching` (matches the existing ACTION_VIEW pattern).
+    - "Switch to Voxscribe" → `InputMethodManager.showInputMethodPicker()` (the optional picker; included for a complete enable-then-switch flow). `getSystemService(InputMethodManager::class.java)`, null-safe.
+    - Guidance lives in `strings.xml` summaries; to be kept consistent with the README setup steps in P7.4.
+    - Verified (emulator): compiles; Setup category shows below Model; enable opens system keyboard settings; switch shows the IME picker.
+
+### 2026-07-09 — P4.4 — Verify mic-button handoff from a real keyboard
+- Outcome: done (emulator); physical-device check still open
+- Files changed: none — the P4.1 baseline subtype flags already satisfy the round trip; no tuning needed.
+- Notes:
+    - **Handoff verified on the emulator with HeliBoard:** HeliBoard mic key → Voxscribe's input panel appears in place; Voxscribe's keyboard icon returns to HeliBoard. Full round trip.
+    - **Final subtype flags (documented, unchanged from P4.1):** `method.xml` input-method `supportsSwitchingToNextInputMethod="true"`; subtype `imeSubtypeMode="voice"` + `isAuxiliary="true"`. These are the values that work — the P4.1 "may be tuned in P4.4" note is resolved: no change required.
+    - HeliBoard uses the IME-switch handoff path (switch to a voice-subtype IME), not a system RecognitionService — so Voxscribe is reachable (Gboard, hardcoded to Google's service, will still never hand off).
+    - **Still open (manual, not automatable):** same round trip on a physical GrapheneOS device with OpenBoard, plus the Android-14 switch-back quirk — carried in Open issues for the human to verify before release.
+
+### 2026-07-09 — P4.3 — Wire settings and return-to-keyboard buttons
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (click listeners in onCreateInputView; `openSettings()` helper)
+- Notes:
+    - Settings icon → `openSettings()` launches `MainActivity` with `FLAG_ACTIVITY_NEW_TASK or FLAG_ACTIVITY_CLEAR_TOP` (NEW_TASK required — an IME service has no activity task of its own; CLEAR_TOP avoids stacking duplicate settings screens). IME stays functional after returning.
+    - Keyboard icon → `switchToPreviousInputMethod()` (boolean result ignored); returns to the prior keyboard on the emulator round trip.
+    - `InputViewLayoutHolder` unchanged — no helper needed; both actions use service/IME-only APIs, so the listeners live in the service.
+    - Android-14 switch-back quirk still to be exercised on a real device in P4.4 (already in Open issues).
+    - Verified (emulator): compiles; settings opens + IME still works after return; keyboard button returns to the previous keyboard.
+
+### 2026-07-09 — P4.2 — Full input view layout + LayoutHolder
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/values/strings.xml` (added 6 input-view labels/content descriptions; removed unused `input_view_placeholder`)
+    - `app/src/main/res/drawable/ic_mic_24.xml`, `ic_keyboard_24.xml`, `ic_settings_24.xml` (new; Material vector icons, theme-attr fillColor; reused existing `ic_warning_24`)
+    - `app/src/main/res/layout/input_view.xml` (rewritten; full ConstraintLayout)
+    - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt` (new; inflates + wires views via findViewById)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (uses the holder in onCreateInputView; inline themed-inflation moved into the holder)
+- Notes:
+    - **Component choices (user design input, researched against Material 1.14.0):** record = `ExtendedFloatingActionButton` (dominant, big/reachable); settings + keyboard-return = small `?attr/materialIconButtonStyle` icon buttons in the top corners (rarely used, not fat-fingered); language switcher = `MaterialButtonToggleGroup` (`singleSelection` + `selectionRequired`) — the Views implementation of a single-select "connected button group" (M3 renamed segmented buttons → connected groups; on Android the selection-tracking class is still MaterialButtonToggleGroup, which since 1.13 extends MaterialButtonGroup). No new dependency — all in the Material artifact already present.
+    - **Themed inflation centralized:** the P4.1 `ContextThemeWrapper(Theme.Voxscribe)` inflation moved from the service into `InputViewLayoutHolder`; the service now returns `layoutHolder.rootView` and keeps the holder for P4.3 wiring.
+    - **All controls present; several `gone`** (recording indicator + countdown → P5, language switcher → P7.1, model warning → P7.2); `tools:visibility="visible"` keeps them previewable. Empty reserved `v2_container` (`gone`) is the single V2 seam in the input view.
+    - **Deferred to a later polish pass (user will hand-tune margins/placement in Android Studio):** placement is rough; panel height is a fixed 240dp, landscape tuning left to P7.4.
+    - Icons follow the P3.3 convention (24dp, viewport 24, theme-attr `fillColor`); Material components also apply their own default `iconTint`.
+    - Verified (emulator): compiles; panel renders on handoff — centered "Hold to talk" FAB + corner icon buttons; gone views hidden; no crash (all findViewById ids resolve).
+
+### 2026-07-09 — P4.1 — InputMethodService skeleton with voice subtype
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/values/strings.xml` (added `ime_subtype_label`, `input_view_placeholder`)
+    - `app/src/main/res/layout/input_view.xml` (new; P4.1 placeholder panel — 220dp LinearLayout + centered TextView, Material theme attrs)
+    - `app/src/main/res/xml/method.xml` (new; `<input-method>` → one voice `<subtype>`; `settingsActivity` = MainActivity)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (new; `InputMethodService`, `onCreateInputView` inflates the placeholder)
+    - `app/src/main/AndroidManifest.xml` (registered `.VoiceInputService` with `BIND_INPUT_METHOD` + `android.view.InputMethod` filter + `android.view.im` meta-data)
+- Notes:
+    - **Theme-context fix (one retry, applied):** first handoff crashed with `InflateException` on the root LinearLayout — an IME inflates its input view against the service context (bare system theme), so the layout's Material attrs (`?attr/colorSurface`, `textAppearance*`) couldn't resolve. Fix: inflate through `ContextThemeWrapper(this, R.style.Theme_Voxscribe)`. Establishes the themed-inflation pattern P4.2's `InputViewLayoutHolder` will reuse.
+    - **Subtype flags are a P4.4-tunable baseline:** `imeSubtypeMode="voice"`, `isAuxiliary="true"`, `supportsSwitchingToNextInputMethod="true"`. Auxiliary did NOT block direct selection — Voxscribe was enable-able, selectable via the IME picker, and showed the placeholder. Final values still tuned against the real round trip in P4.4.
+    - **Direct Boot notice is expected:** enabling the keyboard shows the system "can't start until unlocked after reboot" note because the service isn't `directBootAware` — intentional (SAF grant, prefs, RECORD_AUDIO all unavailable pre-unlock). No change.
+    - `settingsActivity` points at `.MainActivity` (neutral entry name per P2.1); service `android:label` reuses `@string/app_name`.
+    - Verified (emulator): compiles; Voxscribe listed + enable-able under on-screen keyboards; switching to it on a text field shows the "Voxscribe voice input" placeholder; logcat `VoiceInputService: Creating input view.`
 
 ### 2026-07-09 — Phase P3 complete
 - Outcome: done

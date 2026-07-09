@@ -188,7 +188,7 @@ and layout space, nothing more.
 
 #### Phase P4 — IME shell & registration
 
-- [ ] **P4.1 — InputMethodService skeleton with voice subtype**
+- [x] **P4.1 — InputMethodService skeleton with voice subtype**
     - Depends: P1.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (new)
@@ -207,7 +207,7 @@ and layout space, nothing more.
         - Once selected (via system IME picker), tapping a text field shows the
           placeholder input view instead of a keyboard.
 
-- [ ] **P4.2 — Full input view layout + LayoutHolder**
+- [x] **P4.2 — Full input view layout + LayoutHolder**
     - Depends: P4.1
     - Allowed files:
         - `app/src/main/res/layout/input_view.xml`
@@ -228,7 +228,7 @@ and layout space, nothing more.
           portrait and landscape; content-only descriptions set on all
           interactive views.
 
-- [ ] **P4.3 — Wire settings and return-to-keyboard buttons**
+- [x] **P4.3 — Wire settings and return-to-keyboard buttons**
     - Depends: P4.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
@@ -241,7 +241,7 @@ and layout space, nothing more.
           keyboard reappears (emulator check; Android-14 quirk noted for
           P4.4's device test).
 
-- [ ] **P4.4 — Verify mic-button handoff from a real keyboard**
+- [x] **P4.4 — Verify mic-button handoff from a real keyboard**
     - Depends: P4.3
     - Allowed files:
         - `app/src/main/res/xml/method.xml`
@@ -257,7 +257,7 @@ and layout space, nothing more.
         - **Manual verification point (physical device):** same round trip on
           GrapheneOS with OpenBoard — flagged for the human, not automatable.
 
-- [ ] **P4.5 — Settings shortcut: enable Voxscribe as a keyboard**
+- [x] **P4.5 — Settings shortcut: enable Voxscribe as a keyboard**
     - Depends: P4.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt`

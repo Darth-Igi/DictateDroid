@@ -1,0 +1,64 @@
+/*
+ * InputViewLayoutHolder.kt
+ * Implements the InputViewLayoutHolder class
+ * An InputViewLayoutHolder inflates the IME input view and holds references to its controls
+ *
+ * This file is part of
+ * VOXSCRIBE - Offline Voice-Input Keyboard for Android
+ *
+ * Copyright (c) 2026 - Y20K.org
+ * Licensed under the MIT-License
+ * http://opensource.org/licenses/MIT
+ */
+
+
+package org.y20k.voxscribe.ui
+
+import android.content.Context
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import org.y20k.voxscribe.R
+
+
+/*
+ * InputViewLayoutHolder class
+ */
+class InputViewLayoutHolder(context: Context) {
+
+    /* Main views */
+    val rootView: View
+    val recordButton: ExtendedFloatingActionButton
+    val settingsButton: MaterialButton
+    val keyboardButton: MaterialButton
+    val languageSwitcher: MaterialButtonToggleGroup
+    val languageButtonOne: MaterialButton
+    val languageButtonTwo: MaterialButton
+    val recordingIndicator: LinearLayout
+    val countdownText: TextView
+    val modelWarningView: LinearLayout
+
+
+    /* Init: inflate through the app's Material theme and wire the views */
+    init {
+        // inflate through the app's Material theme; the IME's own context lacks the
+        // Material attributes (colorSurface, textAppearance*) this layout references
+        val themedContext: Context = ContextThemeWrapper(context, R.style.Theme_Voxscribe)
+        rootView = LayoutInflater.from(themedContext).inflate(R.layout.input_view, null)
+        recordButton = rootView.findViewById(R.id.record_button)
+        settingsButton = rootView.findViewById(R.id.settings_button)
+        keyboardButton = rootView.findViewById(R.id.keyboard_button)
+        languageSwitcher = rootView.findViewById(R.id.language_switcher)
+        languageButtonOne = rootView.findViewById(R.id.language_button_one)
+        languageButtonTwo = rootView.findViewById(R.id.language_button_two)
+        recordingIndicator = rootView.findViewById(R.id.recording_indicator)
+        countdownText = rootView.findViewById(R.id.countdown_text)
+        modelWarningView = rootView.findViewById(R.id.model_warning_view)
+    }
+
+}

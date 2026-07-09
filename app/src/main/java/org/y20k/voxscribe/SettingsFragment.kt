@@ -20,7 +20,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -143,6 +145,37 @@ class SettingsFragment: PreferenceFragmentCompat () {
             }
         }
         modelCategory.addPreference(modelInfo)
+
+        // category: setup — enable Voxscribe and switch to it (kept last, below Model)
+        val setupCategory = PreferenceCategory(context).apply {
+            title = getString(R.string.pref_setup_category_title)
+        }
+        screen.addPreference(setupCategory)
+
+        // enable keyboard: opens the system on-screen keyboard settings so the user can turn Voxscribe on
+        val enableKeyboard = Preference(context).apply {
+            title = getString(R.string.pref_enable_keyboard_title)
+            summary = getString(R.string.pref_enable_keyboard_summary)
+            isPersistent = false
+            setOnPreferenceClickListener {
+                runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+                true
+            }
+        }
+        setupCategory.addPreference(enableKeyboard)
+
+        // switch keyboard: shows the system input-method picker to select Voxscribe as the active keyboard
+        val switchKeyboard = Preference(context).apply {
+            title = getString(R.string.pref_switch_keyboard_title)
+            summary = getString(R.string.pref_switch_keyboard_summary)
+            isPersistent = false
+            setOnPreferenceClickListener {
+                val inputMethodManager = requireContext().getSystemService(InputMethodManager::class.java)
+                inputMethodManager?.showInputMethodPicker()
+                true
+            }
+        }
+        setupCategory.addPreference(switchKeyboard)
 
         // A future "Post-processing" category (V2 seam) slots in here, below the
         // speech-recognition category — see PROJECT_BRIEF "Future work". Not built in V1.

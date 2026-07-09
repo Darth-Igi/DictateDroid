@@ -26,4 +26,22 @@
     <string name="model_info_url">https://huggingface.co/ggerganov/whisper.cpp/tree/main</string>
     <string name="model_info_open_button">Open Hugging Face</string>
     <string name="dialog_button_close">Close</string>
+
+    <!-- settings: setup (enable Voxscribe as a keyboard and switch to it) -->
+    <string name="pref_setup_category_title">Setup</string>
+    <string name="pref_enable_keyboard_title">Enable Voxscribe keyboard</string>
+    <string name="pref_enable_keyboard_summary">Open the system keyboard settings to turn Voxscribe on</string>
+    <string name="pref_switch_keyboard_title">Switch to Voxscribe</string>
+    <string name="pref_switch_keyboard_summary">Pick Voxscribe as the active keyboard</string>
+
+    <!-- input method (IME): shown in the system on-screen keyboard settings -->
+    <string name="ime_subtype_label">Voice input</string>
+
+    <!-- input view: control labels and content descriptions -->
+    <string name="record_button_label">Hold to talk</string>
+    <string name="descr_settings_button">Open Voxscribe settings</string>
+    <string name="descr_keyboard_button">Switch to previous keyboard</string>
+    <string name="descr_language_switcher">Recognition language</string>
+    <string name="descr_recording">Recording</string>
+    <string name="input_view_model_warning">No usable Whisper model. Tap to choose one.</string>
 </resources>
