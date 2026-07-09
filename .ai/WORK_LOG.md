@@ -2,9 +2,9 @@
 
 ## Current state
 
-Phase P2 complete — settings screen done: "Speech recognition" category
-(P2.2) + "Model" category with a download-guidance dialog (P2.3). Next: P3.1
-(SAF model picker) or P4.1 (IME skeleton) — both unblocked.
+Phase P3 in progress — P3.1 done: SAF model picker with persisted URI +
+display-name summary in the Model category. Next: P3.2 (shared `ModelHelper`
+validity check) or P4.1 (IME skeleton) — both unblocked.
 
 ## Open issues
 
@@ -19,6 +19,9 @@ Phase P2 complete — settings screen done: "Speech recognition" category
   `ggerganov/whisper.cpp` on Hugging Face and specific q5_1 files — re-check
   before release that these are still the canonical hosts/names.
 - **Reboot persistence of the SAF grant** (P3.1): one manual reboot check.
+- **Stale persistable-grant leak (deferred from P3.1 to P3.2):** re-picking a
+  model doesn't release the previous URI's persistable grant; add
+  `releasePersistableUriPermission` in P3.2. Cosmetic at the ~512-grant cap.
 - **AGP vs compileSdk minor mismatch (harmless warning):** `app/build.gradle.kts`
   sets compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was
   tested only up to 37.0. Silence by dropping `minorApiLevel = 1` (→ 37.0) or
@@ -66,6 +69,22 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — P3.1 — SAF model picker with persisted URI
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/Keys.kt` (added `PREF_MODEL_URI`, `PREF_MODEL_DISPLAY_NAME`)
+    - `app/src/main/java/org/y20k/voxscribe/helpers/PreferencesHelper.kt` (added `saveModel()`, `loadModelUri()`, `loadModelDisplayName()`)
+    - `app/src/main/res/values/strings.xml` (`pref_model_file_title`, `pref_model_file_summary_none`)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` ("Model file" preference + SAF picker wiring)
+- Notes:
+    - **Scope expanded to `strings.xml`** (not in the plan's allowed files) to keep string externalization consistent — user-approved.
+    - **Reintroduced explicit `save*` in `PreferencesHelper`:** SAF picking is imperative (Activity Result API), not routed through the preference framework, so P2.2's read-only pattern doesn't cover it.
+    - **Picker MIME = `*/*`:** GGML `.bin` has no reliable MIME type; a narrower filter hides the file on some document providers. Real GGML-magic validation is P3.2.
+    - **Display name** via `ContentResolver` + `OpenableColumns.DISPLAY_NAME` (no `androidx.documentfile` dependency); falls back to `lastPathSegment`.
+    - `takePersistableUriPermission(FLAG_GRANT_READ_URI_PERMISSION)` wrapped in `runCatching`; launcher registered as a property per AndroidX guidance.
+    - **Grant-release on re-pick deferred to P3.2** (see Open issues).
+    - Verified: compiles; "No model selected" before pick; summary shows the display name after pick; persists across app restart.
 
 ### 2026-07-09 — Phase P2 complete
 - Outcome: done

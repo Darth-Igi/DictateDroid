@@ -47,4 +47,22 @@ object PreferencesHelper {
         return sharedPreferences.getString(Keys.PREF_LANGUAGE_TWO, Keys.DEFAULT_LANGUAGE_TWO) ?: Keys.DEFAULT_LANGUAGE_TWO
     }
 
+    /* Saves the picked model file's URI and display name */
+    fun saveModel(uri: String, displayName: String) {
+        sharedPreferences.edit()
+            .putString(Keys.PREF_MODEL_URI, uri)
+            .putString(Keys.PREF_MODEL_DISPLAY_NAME, displayName)
+            .apply()
+    }
+
+    /* Loads the picked model file's URI (empty string if no model is selected) */
+    fun loadModelUri(): String {
+        return sharedPreferences.getString(Keys.PREF_MODEL_URI, "") ?: ""
+    }
+
+    /* Loads the picked model file's display name (empty string if no model is selected) */
+    fun loadModelDisplayName(): String {
+        return sharedPreferences.getString(Keys.PREF_MODEL_DISPLAY_NAME, "") ?: ""
+    }
+
 }

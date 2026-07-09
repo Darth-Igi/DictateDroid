@@ -10,6 +10,8 @@
 
     <!-- settings: model -->
     <string name="pref_model_category_title">Model</string>
+    <string name="pref_model_file_title">Model file</string>
+    <string name="pref_model_file_summary_none">No model selected</string>
     <string name="pref_model_info_title">Model download guidance</string>
     <string name="pref_model_info_summary">Which Whisper model to download and where</string>
     <string name="model_info_dialog_title">Download a Whisper model</string>

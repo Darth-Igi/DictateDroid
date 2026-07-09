@@ -140,7 +140,7 @@ and layout space, nothing more.
 
 #### Phase P3 — Model selection & validation
 
-- [ ] **P3.1 — SAF model picker with persisted URI**
+- [x] **P3.1 — SAF model picker with persisted URI**
     - Depends: P2.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt`

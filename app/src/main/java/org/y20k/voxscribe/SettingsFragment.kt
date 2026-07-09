@@ -17,12 +17,16 @@ package org.y20k.voxscribe
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.y20k.voxscribe.helpers.PreferencesHelper
 import java.util.Locale
 
 
@@ -30,6 +34,15 @@ import java.util.Locale
  * SettingsFragment class
  */
 class SettingsFragment: PreferenceFragmentCompat () {
+
+    /* The model file preference — its summary reflects the currently picked model */
+    private lateinit var modelFilePreference: Preference
+
+    /* Launches the Storage Access Framework picker for the Whisper model file */
+    private val modelPickerLauncher: ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) onModelPicked(uri)
+        }
 
     /* Overrides onCreatePreferences from PreferenceFragmentCompat */
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -94,7 +107,19 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         screen.addPreference(modelCategory)
 
-        // info action: download guidance (the model picker itself arrives in P3.1)
+        // model file picker: launches SAF, persists the read grant, stores URI + display name
+        modelFilePreference = Preference(context).apply {
+            title = getString(R.string.pref_model_file_title)
+            isPersistent = false
+            setOnPreferenceClickListener {
+                modelPickerLauncher.launch(arrayOf("*/*"))
+                true
+            }
+        }
+        modelCategory.addPreference(modelFilePreference)
+        updateModelSummary()
+
+        // info action: download guidance
         val modelInfo = Preference(context).apply {
             title = getString(R.string.pref_model_info_title)
             summary = getString(R.string.pref_model_info_summary)
@@ -123,6 +148,37 @@ class SettingsFragment: PreferenceFragmentCompat () {
             }
             .setNegativeButton(R.string.dialog_button_close, null)
             .show()
+    }
+
+    /* Handles a model file picked via SAF: persists read access, stores URI + display name */
+    private fun onModelPicked(uri: Uri) {
+        val resolver = requireContext().contentResolver
+        // keep read access to the model across app restarts and reboots
+        runCatching {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val displayName = queryDisplayName(uri) ?: uri.lastPathSegment.orEmpty()
+        PreferencesHelper.saveModel(uri.toString(), displayName)
+        updateModelSummary()
+    }
+
+    /* Reflects the stored model display name in the model file preference summary */
+    private fun updateModelSummary() {
+        val displayName = PreferencesHelper.loadModelDisplayName()
+        modelFilePreference.summary =
+            displayName.ifEmpty { getString(R.string.pref_model_file_summary_none) }
+    }
+
+    /* Resolves a content URI's display name via OpenableColumns */
+    private fun queryDisplayName(uri: Uri): String? {
+        val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+        requireContext().contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return null
     }
 
 }
