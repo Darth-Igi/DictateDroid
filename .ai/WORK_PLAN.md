@@ -156,7 +156,7 @@ and layout space, nothing more.
         - Selection survives app restart; reboot survival flagged for one
           manual check (persistable grant).
 
-- [ ] **P3.2 — Shared model validity check (ModelHelper)**
+- [x] **P3.2 — Shared model validity check (ModelHelper)**
     - Depends: P3.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/helpers/ModelHelper.kt` (new)

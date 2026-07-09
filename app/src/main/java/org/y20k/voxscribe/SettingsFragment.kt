@@ -26,6 +26,7 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.y20k.voxscribe.helpers.ModelHelper
 import org.y20k.voxscribe.helpers.PreferencesHelper
 import java.util.Locale
 
@@ -137,6 +138,13 @@ class SettingsFragment: PreferenceFragmentCompat () {
         preferenceScreen = screen
     }
 
+    /* TEMPORARY (P3.2 verification): logs model validity off the main thread — remove when P3.3 wires the warning row */
+    override fun onResume() {
+        super.onResume()
+        val context = requireContext().applicationContext
+        Thread { ModelHelper.checkModel(context) }.start()
+    }
+
     /* Shows a dialog with Whisper model download guidance */
     private fun showModelInfoDialog() {
         MaterialAlertDialogBuilder(requireContext())
@@ -153,7 +161,14 @@ class SettingsFragment: PreferenceFragmentCompat () {
     /* Handles a model file picked via SAF: persists read access, stores URI + display name */
     private fun onModelPicked(uri: Uri) {
         val resolver = requireContext().contentResolver
-        // keep read access to the model across app restarts and reboots
+        // release the previous model's persistable grant so it does not leak (SAF caps persisted grants)
+        val previousUri: String = PreferencesHelper.loadModelUri()
+        if (previousUri.isNotEmpty() && previousUri != uri.toString()) {
+            runCatching {
+                resolver.releasePersistableUriPermission(Uri.parse(previousUri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        // keep read access to the new model across app restarts and reboots
         runCatching {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

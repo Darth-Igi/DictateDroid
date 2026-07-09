@@ -42,4 +42,8 @@ object Keys {
         "tr", "ar", "hi", "zh", "ja", "ko", "sv", "da", "no", "fi"
     )
 
+    // model file format
+    // whisper.cpp GGML_FILE_MAGIC, stored little-endian on disk (first four bytes: 6c 6d 67 67)
+    const val GGML_MODEL_MAGIC: Int = 0x67676d6c
+
 }

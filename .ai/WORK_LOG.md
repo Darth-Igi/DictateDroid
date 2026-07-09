@@ -2,9 +2,11 @@
 
 ## Current state
 
-Phase P3 in progress — P3.1 done: SAF model picker with persisted URI +
-display-name summary in the Model category. Next: P3.2 (shared `ModelHelper`
-validity check) or P4.1 (IME skeleton) — both unblocked.
+Phase P3 in progress — P3.2 done: `ModelHelper` is the shared model-validity
+source of truth (URI / readability / GGML-magic → `ModelState`);
+grant-release-on-re-pick fixed. Next: P3.3 (invalid-model warning in settings —
+also removes the temporary `onResume` verification hook) or P4.1 (IME skeleton)
+— both unblocked.
 
 ## Open issues
 
@@ -19,9 +21,8 @@ validity check) or P4.1 (IME skeleton) — both unblocked.
   `ggerganov/whisper.cpp` on Hugging Face and specific q5_1 files — re-check
   before release that these are still the canonical hosts/names.
 - **Reboot persistence of the SAF grant** (P3.1): one manual reboot check.
-- **Stale persistable-grant leak (deferred from P3.1 to P3.2):** re-picking a
-  model doesn't release the previous URI's persistable grant; add
-  `releasePersistableUriPermission` in P3.2. Cosmetic at the ~512-grant cap.
+- **Temporary verification hook (P3.2):** `SettingsFragment.onResume` logs model
+  validity off-main via a raw `Thread` — remove when P3.3 wires the warning row.
 - **AGP vs compileSdk minor mismatch (harmless warning):** `app/build.gradle.kts`
   sets compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was
   tested only up to 37.0. Silence by dropping `minorApiLevel = 1` (→ 37.0) or
@@ -69,6 +70,21 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — P3.2 — Shared model validity check (ModelHelper)
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/helpers/ModelHelper.kt` (new; `object ModelHelper`, `ModelState` enum, `checkModel()`)
+    - `app/src/main/java/org/y20k/voxscribe/Keys.kt` (added `GGML_MODEL_MAGIC = 0x67676d6c`)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` (grant-release in `onModelPicked`; temporary off-main `checkModel` log call in `onResume`)
+- Notes:
+    - **Threading:** `checkModel` is a plain blocking function documented "call off the main thread", not `suspend` — `kotlinx-coroutines-android` is scheduled for P5.2 and the build files are out of P3.2 scope; the acceptance criteria's "(or runs off the main thread)" allowance covers it. Becomes `suspend` when coroutines land.
+    - **Magic check:** first 4 bytes read as little-endian int == `0x67676d6c` (whisper.cpp `GGML_FILE_MAGIC`, on-disk bytes `6c 6d 67 67`). Manual read-loop, not `InputStream.readNBytes` (API 33; minSdk 29). Only the classic ggml magic — whisper's own models aren't GGUF.
+    - **States:** `NOT_SELECTED` (empty URI) / `UNREADABLE` (FileNotFoundException moved/deleted, SecurityException revoked grant) / `INVALID_FORMAT` (short or wrong magic) / `VALID`.
+    - **Scope expansion (user-approved):** `SettingsFragment.kt` isn't in P3.2's allowed files — took it for the grant-release fix and the temporary verification hook.
+    - **Grant-release:** `onModelPicked` releases the previous URI's persistable grant before taking the new one (skipped on same-URI re-pick) — closes the P3.1-deferred leak.
+    - **Temporary verification hook:** `onResume` logs validity off-main via a raw `Thread`; **remove when P3.3 wires the real warning row.**
+    - Verified: compiles; all four cases log correctly (VALID, NOT_SELECTED, UNREADABLE for deleted + renamed, INVALID_FORMAT for JPEG→`.bin`).
 
 ### 2026-07-09 — P3.1 — SAF model picker with persisted URI
 - Outcome: done
