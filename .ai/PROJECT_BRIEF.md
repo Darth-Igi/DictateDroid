@@ -1,0 +1,124 @@
+# PROJECT_BRIEF — Voxscribe
+
+Reference brief for Voxscribe, read by the planning AI at the start
+of every task and by the coding AI for the Build section. Keep it
+terse and factual; no prose for human readers.
+
+**Target-state brief:** the app is greenfield; this describes the intended
+architecture that `.ai/WORK_PLAN.md` builds. Update as reality lands.
+
+## Summary
+
+Voice-input IME (keyboard) — push-to-talk speech recording, on-device Whisper
+transcription via whisper.cpp/JNI with a user-supplied model file, transcript
+committed to the focused text field. No main screen; only regular UI is a
+settings screen. Offline, no tracking, no cloud.
+
+## Architecture
+
+- **Language:** 100% Kotlin (+ one C++ JNI file for the whisper bridge).
+- **UI system:** XML layouts + manual `findViewById` in `ui/*LayoutHolder`
+  classes. No Compose, no ViewBinding/DataBinding plugin.
+- **Navigation:** none — `SettingsActivity` hosts a single
+  `PreferenceFragmentCompat`; no Navigation component.
+- **IME:** `VoiceInputService` (`InputMethodService`) with a custom input view
+  ("control panel"); registered via `res/xml/method.xml` with one
+  `mode="voice"` subtype so keyboard mic buttons can hand off to it.
+- **Native layer:** whisper.cpp vendored as git submodule
+  (`external/whisper.cpp`), built by CMake (`app/src/main/cpp/CMakeLists.txt`)
+  for `arm64-v8a` + `x86_64`; thin custom JNI bridge (`whisper_jni.cpp` ↔
+  `WhisperBridge.kt`); native access serialized on a single-thread dispatcher.
+- **Packages:**
+  - root (`org.y20k.voxscribe`) — `Voxscribe` (Application), `VoiceInputService`,
+    `SettingsActivity`, `SettingsFragment`, `PermissionActivity` (transparent
+    trampoline for `RECORD_AUDIO`), `WhisperBridge`, `TranscriptProcessor`,
+    `Keys` (constants).
+  - `ui/` — `InputViewLayoutHolder` (inflates + wires the input view).
+  - `helpers/` — `PreferencesHelper`, `ModelHelper` (single source of truth for
+    model validity), `RecorderHelper` (AudioRecord push-to-talk capture).
+- **DI:** none — manual construction.
+- **Async:** Kotlin coroutines.
+- **Persistence:** `SharedPreferences` via `PreferencesHelper`. No database.
+  Model file stays where the user put it — accessed via persisted SAF URI
+  (`ParcelFileDescriptor` → `/proc/self/fd` path, never copied).
+
+## Idioms
+
+- `object FooHelper` for helpers. No `companion object` anywhere.
+- All constants in `Keys.kt`.
+- Model validity has exactly one check (`ModelHelper`), surfaced in two places
+  (settings + input view).
+- `TranscriptProcessor` is the V2 seam: pass-through in V1, sits between
+  "transcript produced" and `commitText` — the only place post-processing or
+  translation may later hook in.
+
+## Key files (planned target paths)
+
+| Path | Role |
+|------|------|
+| `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt` | `Application` subclass — init prefs |
+| `app/src/main/java/org/y20k/voxscribe/Keys.kt` | Constants and preference keys |
+| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow |
+| `app/src/main/java/org/y20k/voxscribe/SettingsActivity.kt` | Only activity — hosts settings |
+| `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action |
+| `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` | Transparent trampoline for `RECORD_AUDIO` request from the IME |
+| `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` | Kotlin side of the JNI bridge — init/transcribe/release |
+| `app/src/main/java/org/y20k/voxscribe/TranscriptProcessor.kt` | Pass-through post-processing seam (V2 hook) |
+| `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt` | Inflates/wires the input view |
+| `app/src/main/java/org/y20k/voxscribe/helpers/PreferencesHelper.kt` | `SharedPreferences` wrapper |
+| `app/src/main/java/org/y20k/voxscribe/helpers/ModelHelper.kt` | Model URI validity (readable + GGML magic) |
+| `app/src/main/java/org/y20k/voxscribe/helpers/RecorderHelper.kt` | `AudioRecord` capture, 16 kHz mono float |
+| `app/src/main/res/xml/method.xml` | IME declaration — voice subtype |
+| `app/src/main/res/layout/input_view.xml` | Control panel layout (mic dominant, reserved V2 container) |
+| `app/src/main/cpp/CMakeLists.txt` | Native build — pulls in submodule |
+| `app/src/main/cpp/whisper_jni.cpp` | JNI implementation |
+| `external/whisper.cpp` | Vendored whisper.cpp (git submodule, pinned tag) |
+| `app/build.gradle.kts` | Module config, `externalNativeBuild`, abiFilters |
+
+## System and external APIs in use
+
+- **InputMethodService / method.xml voice subtype** — IME registration; keyboard
+  mic buttons hand off to it (verified pattern: FUTO Voice Input, HeliBoard;
+  Gboard never hands off — hardcoded to Google's service).
+- **`switchToPreviousInputMethod()`** — return to the normal keyboard
+  (Android-14 quirk depends partly on the calling keyboard).
+- **Storage Access Framework** — `ACTION_OPEN_DOCUMENT` +
+  `takePersistableUriPermission` for the model file; survives reboots.
+- **AudioRecord** — 16 kHz mono PCM, converted to float for whisper.cpp.
+- **RECORD_AUDIO runtime permission** — requested via transparent trampoline
+  activity (IME windows cannot request permissions).
+- **NDK / CMake / JNI** — native whisper.cpp build (only app of the author's
+  with a native layer).
+
+## Key dependencies
+
+| Library | Purpose |
+|---------|---------|
+| whisper.cpp (vendored submodule, MIT) | On-device Whisper inference |
+| `kotlinx-coroutines-android` | Async (recording, inference off main thread) |
+| `androidx.preference` | Settings screen |
+| `androidx.appcompat` / `material` / `constraintlayout` / `core-ktx` / `activity-ktx` | XML UI stack (template) |
+
+No other third-party libraries. No Play Services, no analytics, no cloud.
+
+## Build
+
+- **Gradle wrapper:** `./gradlew` present. Debug: `./gradlew assembleDebug`.
+- **Toolchain:** AGP 9.2.1 with built-in Kotlin (no separate Kotlin plugin in
+  the template — keep it that way). NDK + CMake required since P6.1 (Android
+  Studio auto-installs).
+- **Native build:** CMake via `externalNativeBuild`; debug builds must pass
+  `-DCMAKE_BUILD_TYPE=Release` for the native part — debug-built whisper is
+  unusably slow. `abiFilters`: `arm64-v8a`, `x86_64` (x86_64 = emulator loop).
+- **SDK:** minSdk 29, targetSdk/compileSdk 36 (template values, unchanged).
+- **Submodule:** clone with `--recurse-submodules` (or
+  `git submodule update --init`) once P6.1 lands.
+- **Signing:** none in Gradle — manual via Android Studio. Flavors: none.
+
+## Future work (V2 — noted, not planned)
+
+Two ideas, both post-processing of the transcript, both hooking into
+`TranscriptProcessor` and the reserved input-view container + settings room:
+(a) AI post-processing of the transcript (local or cloud, undecided; settings
+toggle); (b) automatic translation (settings toggle + on-demand control on the
+panel). Do not build without a new work plan.
