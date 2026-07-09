@@ -15,7 +15,7 @@ and layout space, nothing more.
 | P1 | Repo scaffolding | git init, `.gitignore`, MIT `LICENSE`, `README.md`, `Keys.kt`, `PreferencesHelper`, `Application` subclass, template cleanup | — |
 | P2 | Settings screen | `androidx.preference` screen replacing `MainActivity` as the only UI; speech-recognition mode section (two favourite languages vs auto-detect); model info action with concrete download guidance | P1 |
 | P3 | Model selection & validation | SAF file picker, persistable URI, shared `ModelHelper` validity check (URI readable + GGML magic), invalid-model warning in settings | P2 |
-| P4 | IME shell & registration | `InputMethodService`, `method.xml` with voice subtype, full input view layout (mic dominant, all controls, V2 space reserved), settings + return-to-keyboard buttons, mic-button handoff verified | P2 |
+| P4 | IME shell & registration | `InputMethodService`, `method.xml` with voice subtype, full input view layout (mic dominant, all controls, V2 space reserved), settings + return-to-keyboard buttons, mic-button handoff verified, settings shortcut to enable the keyboard | P2 |
 | P5 | Mic permission & recording | `RECORD_AUDIO` trampoline flow + denied state; push-to-talk `AudioRecord` capture (16 kHz mono float); recording indicator + 30 s cap with countdown | P4 |
 | P6 | Whisper engine & commit | Vendor whisper.cpp (git submodule), CMake/NDK wiring, thin JNI bridge, model load from SAF fd, async transcription, commit via `TranscriptProcessor` seam, model lifecycle | P3, P5 |
 | P7 | Language modes & polish | Language selector visibility + wiring, auto-detect mode, invalid-model warning on the panel, edge-state sweep, styling pass | P6 |
@@ -103,7 +103,7 @@ and layout space, nothing more.
           correct, edge-to-edge insets handled.
         - `MainActivity.kt` and its layout are gone; project compiles and runs.
 
-- [ ] **P2.2 — Speech-recognition mode section**
+- [x] **P2.2 — Speech-recognition mode section**
     - Depends: P2.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt`
@@ -122,7 +122,7 @@ and layout space, nothing more.
         - Category layout leaves room for a future post-processing section
           (structure noted in a code comment, nothing user-visible).
 
-- [ ] **P2.3 — Model info action with download guidance**
+- [x] **P2.3 — Model info action with download guidance**
     - Depends: P2.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt`
@@ -256,6 +256,21 @@ and layout space, nothing more.
           values documented in the work log.
         - **Manual verification point (physical device):** same round trip on
           GrapheneOS with OpenBoard — flagged for the human, not automatable.
+
+- [ ] **P4.5 — Settings shortcut: enable Voxscribe as a keyboard**
+    - Depends: P4.1
+    - Allowed files:
+        - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt`
+        - `app/src/main/res/values/strings.xml`
+    - Acceptance criteria:
+        - A "Setup"/"Keyboard" action in settings opens the system on-screen
+          keyboard settings via `Settings.ACTION_INPUT_METHOD_SETTINGS`, so the
+          user can enable Voxscribe as a keyboard.
+        - Optionally offers the input-method picker
+          (`InputMethodManager.showInputMethodPicker()`) to switch to Voxscribe
+          after enabling.
+        - Guidance text lives in `strings.xml`; consistent with the README
+          setup steps (P7.4).
 
 #### Phase P5 — Mic permission & recording
 

@@ -32,4 +32,19 @@ object PreferencesHelper {
         sharedPreferences = getSharedPreferences("$packageName${Keys.PREFERENCES_FILE_NAME_SUFFIX}", Context.MODE_PRIVATE)
     }
 
+    /* Loads whether automatic language detection is enabled */
+    fun loadAutoDetectLanguage(): Boolean {
+        return sharedPreferences.getBoolean(Keys.PREF_AUTO_DETECT_LANGUAGE, Keys.DEFAULT_AUTO_DETECT_LANGUAGE)
+    }
+
+    /* Loads the first favourite language (ISO 639-1 code) */
+    fun loadLanguageOne(): String {
+        return sharedPreferences.getString(Keys.PREF_LANGUAGE_ONE, Keys.DEFAULT_LANGUAGE_ONE) ?: Keys.DEFAULT_LANGUAGE_ONE
+    }
+
+    /* Loads the second favourite language (ISO 639-1 code) */
+    fun loadLanguageTwo(): String {
+        return sharedPreferences.getString(Keys.PREF_LANGUAGE_TWO, Keys.DEFAULT_LANGUAGE_TWO) ?: Keys.DEFAULT_LANGUAGE_TWO
+    }
+
 }

@@ -1,3 +1,20 @@
 <resources>
     <string name="app_name">Voxscribe</string>
+
+    <!-- settings: speech recognition -->
+    <string name="pref_speech_recognition_category_title">Speech recognition</string>
+    <string name="pref_auto_detect_language_title">Automatic language detection</string>
+    <string name="pref_auto_detect_language_summary">When off, pick two favourite languages below.</string>
+    <string name="pref_language_one_title">First favourite language</string>
+    <string name="pref_language_two_title">Second favourite language</string>
+
+    <!-- settings: model -->
+    <string name="pref_model_category_title">Model</string>
+    <string name="pref_model_info_title">Model download guidance</string>
+    <string name="pref_model_info_summary">Which Whisper model to download and where</string>
+    <string name="model_info_dialog_title">Download a Whisper model</string>
+    <string name="model_info_dialog_message">Voxscribe needs a Whisper model file in GGML format. Download one from the Hugging Face repository ggerganov/whisper.cpp:\n\n• ggml-base-q5_1.bin (~60 MB) — recommended default\n• ggml-small-q5_1.bin (~190 MB) — better quality, slower\n• ggml-tiny-q5_1.bin (~32 MB) — for older or weak devices\n\nUse a multilingual model only. The .en (English-only) variants break both language modes.</string>
+    <string name="model_info_url">https://huggingface.co/ggerganov/whisper.cpp/tree/main</string>
+    <string name="model_info_open_button">Open Hugging Face</string>
+    <string name="dialog_button_close">Close</string>
 </resources>

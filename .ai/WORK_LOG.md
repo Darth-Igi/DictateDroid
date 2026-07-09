@@ -2,9 +2,9 @@
 
 ## Current state
 
-P2.1 done — settings shell live: `MainActivity` hosts `SettingsFragment` under a
-"Voxscribe" toolbar; `androidx.preference` added. Next: P2.2 —
-speech-recognition mode section.
+Phase P2 complete — settings screen done: "Speech recognition" category
+(P2.2) + "Model" category with a download-guidance dialog (P2.3). Next: P3.1
+(SAF model picker) or P4.1 (IME skeleton) — both unblocked.
 
 ## Open issues
 
@@ -66,6 +66,37 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — Phase P2 complete
+- Outcome: done
+- Summary: settings screen built — "Speech recognition" category (mode switch + two favourite-language pickers, persisted) and "Model" category (download-guidance dialog with Hugging Face link).
+- Open issues carried forward: none new; existing Open issues unchanged (androidx.preference maintenance-mode risk, AGP/compileSdk-37.1 warning).
+
+### 2026-07-09 — P2.3 — Model info action with download guidance
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/values/strings.xml` (model category/action strings; dialog title + guidance body; HF URL; button labels)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` ("Model" category + info action; `showModelInfoDialog()` with MaterialAlertDialogBuilder + ACTION_VIEW button)
+- Notes:
+    - **New "Model" `PreferenceCategory`** created to host the info action; the model *picker* lands in the same category in P3.1.
+    - Dialog = `MaterialAlertDialogBuilder`; positive "Open Hugging Face" → `ACTION_VIEW` on `huggingface.co/ggerganov/whisper.cpp/tree/main` (URL in strings), wrapped in `runCatching` (no crash on a browser-less device); negative "Close".
+    - Guidance names base/small/tiny q5_1 files with sizes + the multilingual-only (`.en` breaks both modes) warning — all in `strings.xml`.
+    - Verified: compiles; dialog shows guidance, button opens HF page, Close dismisses.
+
+### 2026-07-09 — P2.2 — Speech-recognition mode section
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/Keys.kt` (prefs keys + defaults; editable `SUPPORTED_LANGUAGE_CODES` curated list)
+    - `app/src/main/res/values/strings.xml` (category, switch title/summary, two picker titles)
+    - `app/src/main/java/org/y20k/voxscribe/helpers/PreferencesHelper.kt` (read accessors: auto-detect + two languages)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` (builds category programmatically; switch + two ListPreferences; enable/disable wiring; V2-room comment)
+- Notes:
+    - **Language list = curated ~20 (user choice), editable in `Keys.SUPPORTED_LANGUAGE_CODES`** (ISO 639-1). Display names derived at runtime via `Locale.forLanguageTag(code).displayLanguage` (auto-localizes to device language) → no language array in `strings.xml`.
+    - **Mode control = `SwitchPreferenceCompat`** "Automatic language detection", default off = favourite-languages mode. Auto mode **disables** (not hides) both pickers — stable layout.
+    - **Persistence via the preference framework**, writing to the same `${packageName}_preferences` file `PreferencesHelper` wraps (P1.2 choice) — no explicit `save*` methods (user-confirmed); `PreferencesHelper` gained read accessors only.
+    - Pickers use `ListPreference.SimpleSummaryProvider` (summary shows current selection).
+    - Programmatic build continued (no `res/xml/preferences.xml` — not in P2.2 allowed files).
+    - Verified: compiles; category/switch/pickers present, defaults en/de, switch toggles enabled state, selections + mode persist across restart.
 
 ### 2026-07-09 — P2.1 — Replace the placeholder with the settings screen
 - Outcome: done

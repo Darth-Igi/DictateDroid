@@ -23,4 +23,21 @@ object Keys {
     // shared preferences
     const val PREFERENCES_FILE_NAME_SUFFIX: String = "_preferences"
 
+    // preference keys
+    const val PREF_AUTO_DETECT_LANGUAGE: String = "prefAutoDetectLanguage"
+    const val PREF_LANGUAGE_ONE: String = "prefLanguageOne"
+    const val PREF_LANGUAGE_TWO: String = "prefLanguageTwo"
+
+    // preference defaults
+    const val DEFAULT_AUTO_DETECT_LANGUAGE: Boolean = false
+    const val DEFAULT_LANGUAGE_ONE: String = "en"
+    const val DEFAULT_LANGUAGE_TWO: String = "de"
+
+    // curated list of Whisper-supported languages offered in the favourite-language pickers (ISO 639-1 codes)
+    // edit this list to change which languages are selectable; display names are derived automatically via Locale
+    val SUPPORTED_LANGUAGE_CODES: List<String> = listOf(
+        "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "uk",
+        "tr", "ar", "hi", "zh", "ja", "ko", "sv", "da", "no", "fi"
+    )
+
 }
