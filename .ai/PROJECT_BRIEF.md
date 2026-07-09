@@ -104,13 +104,14 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
 ## Build
 
 - **Gradle wrapper:** `./gradlew` present. Debug: `./gradlew assembleDebug`.
-- **Toolchain:** AGP 9.2.1 with built-in Kotlin (no separate Kotlin plugin in
-  the template — keep it that way). NDK + CMake required since P6.1 (Android
-  Studio auto-installs).
+- **Toolchain:** AGP with built-in Kotlin — no separate Kotlin plugin (keep it
+  that way). NDK + CMake required since P6.1 (Android Studio auto-installs).
 - **Native build:** CMake via `externalNativeBuild`; debug builds must pass
   `-DCMAKE_BUILD_TYPE=Release` for the native part — debug-built whisper is
   unusably slow. `abiFilters`: `arm64-v8a`, `x86_64` (x86_64 = emulator loop).
-- **SDK:** minSdk 29, targetSdk/compileSdk 36 (template values, unchanged).
+- **SDK / versions:** SDK levels and dependency versions live in
+  `app/build.gradle.kts` + `gradle/libs.versions.toml` (single source of truth,
+  not duplicated here).
 - **Submodule:** clone with `--recurse-submodules` (or
   `git submodule update --init`) once P6.1 lands.
 - **Signing:** none in Gradle — manual via Android Studio. Flavors: none.

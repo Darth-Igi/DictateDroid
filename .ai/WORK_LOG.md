@@ -2,7 +2,8 @@
 
 ## Current state
 
-Planning complete; no iterations implemented yet. Start with P1.1.
+P1.2 done — Phase P1 complete (repo scaffolding + app foundation). Next: P2.1 —
+replace MainActivity with the settings screen (androidx.preference lands here).
 
 ## Open issues
 
@@ -17,6 +18,10 @@ Planning complete; no iterations implemented yet. Start with P1.1.
   `ggerganov/whisper.cpp` on Hugging Face and specific q5_1 files — re-check
   before release that these are still the canonical hosts/names.
 - **Reboot persistence of the SAF grant** (P3.1): one manual reboot check.
+- **AGP vs compileSdk minor mismatch (harmless warning):** `app/build.gradle.kts`
+  sets compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was
+  tested only up to 37.0. Silence by dropping `minorApiLevel = 1` (→ 37.0) or
+  bumping AGP when a tested version exists.
 
 ## Decisions
 
@@ -57,3 +62,32 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — Phase P1 complete
+- Outcome: done
+- Summary: repo under git on `main` (MIT `LICENSE.md`, `README.md`, `.gitignore`); app foundation wired and verified (`Voxscribe` Application → `initPreferences()`, `Keys`, `PreferencesHelper`).
+- Open issues carried forward: AGP-vs-compileSdk-37.1 build warning (harmless); `PROJECT_BRIEF` SDK levels corrected in Step 4.2.
+
+### 2026-07-09 — P1.2 — App foundation: Application subclass, Keys, PreferencesHelper
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/Keys.kt` (new; `object Keys`, `PREFERENCES_FILE_NAME_SUFFIX`)
+    - `app/src/main/java/org/y20k/voxscribe/helpers/PreferencesHelper.kt` (new; `object`, `Context.initPreferences()`)
+    - `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt` (new; `Application`, log + `initPreferences()`)
+    - `app/src/main/AndroidManifest.xml` (`android:name=".Voxscribe"`)
+- Notes:
+    - `strings.xml` already had `app_name` = "Voxscribe" (template) — no edit.
+    - Prefs store built manually as `getSharedPreferences("${packageName}_preferences", MODE_PRIVATE)` — same file `PreferenceManager.getDefaultSharedPreferences` uses, so P2.1's settings screen shares it without pulling `androidx.preference` in early.
+    - Conventions set: per-class log tag via `X::class.java.simpleName`; header tagline `VOXSCRIBE - Offline Voice-Input Keyboard for Android`.
+    - Verified: compiles, launches unchanged, `Voxscribe application started.` in logcat.
+
+### 2026-07-09 — P1.1 — Initialize repository and hygiene files
+- Outcome: done
+- Files changed:
+    - `.gitignore` (consolidated `/.idea/*` → `/.idea/`; added `.kotlin/`, `.claude/`)
+    - `LICENSE.md` (new; MIT, `Copyright (c) 2026 - Y20K.org`, mirrors Stay Put)
+    - `README.md` (new; name, WIP status, one-paragraph description + MIT line)
+- Notes:
+    - `git init -b main`; first commit `a71a450 "Initial commit"`, author y20k <mail@y20k.org>; 44 files tracked.
+    - `.ai/` committed in full (incl. `PLANNING_PROMPT.md`) per user decision — project versions its history in-repo.
+    - Deviations from plan wording: filename is `LICENSE.md` not `LICENSE`; `.gitignore` `.idea/*` lines consolidated (not purely appended) — both to match Stay Put convention.

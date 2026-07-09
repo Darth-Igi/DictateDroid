@@ -55,7 +55,7 @@ and layout space, nothing more.
 
 #### Phase P1 — Repo scaffolding
 
-- [ ] **P1.1 — Initialize repository and hygiene files**
+- [x] **P1.1 — Initialize repository and hygiene files**
     - Allowed files:
         - `.gitignore`
         - `LICENSE`
@@ -70,7 +70,7 @@ and layout space, nothing more.
           `.idea/` (template file extended, not replaced).
         - Project still compiles and runs in Android Studio (unchanged app).
 
-- [ ] **P1.2 — App foundation: Application subclass, Keys, PreferencesHelper**
+- [x] **P1.2 — App foundation: Application subclass, Keys, PreferencesHelper**
     - Depends: P1.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt`
