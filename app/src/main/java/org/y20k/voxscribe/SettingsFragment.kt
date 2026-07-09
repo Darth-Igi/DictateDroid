@@ -17,7 +17,12 @@ package org.y20k.voxscribe
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
+import android.view.View
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.ListPreference
@@ -38,6 +43,13 @@ class SettingsFragment: PreferenceFragmentCompat () {
 
     /* The model file preference — its summary reflects the currently picked model */
     private lateinit var modelFilePreference: Preference
+
+    /* The warning banner (hosted in the activity layout) shown when no usable model is selected */
+    private var warningBanner: View? = null
+    private var warningText: TextView? = null
+
+    /* Posts model-validity results from the background check back to the main thread */
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /* Launches the Storage Access Framework picker for the Whisper model file */
     private val modelPickerLauncher: ActivityResultLauncher<Array<String>> =
@@ -138,11 +150,51 @@ class SettingsFragment: PreferenceFragmentCompat () {
         preferenceScreen = screen
     }
 
-    /* TEMPORARY (P3.2 verification): logs model validity off the main thread — remove when P3.3 wires the warning row */
+    /* Overrides onViewCreated — caches the activity's warning-banner views and wires its action button */
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val activity = requireActivity()
+        warningBanner = activity.findViewById(R.id.model_warning_banner)
+        warningText = activity.findViewById(R.id.model_warning_text)
+        activity.findViewById<View>(R.id.model_warning_button).setOnClickListener {
+            modelPickerLauncher.launch(arrayOf("*/*"))
+        }
+    }
+
+    /* Overrides onDestroyView — drops references to the activity's banner views */
+    override fun onDestroyView() {
+        warningBanner = null
+        warningText = null
+        super.onDestroyView()
+    }
+
+    /* Re-checks model validity whenever settings become visible — surfaces a model deleted or moved behind the app's back */
     override fun onResume() {
         super.onResume()
+        refreshModelState()
+    }
+
+    /* Checks the stored model off the main thread and updates the warning banner with the result */
+    private fun refreshModelState() {
         val context = requireContext().applicationContext
-        Thread { ModelHelper.checkModel(context) }.start()
+        Thread {
+            val state: ModelHelper.ModelState = ModelHelper.checkModel(context)
+            mainHandler.post {
+                if (isAdded) applyModelState(state)
+            }
+        }.start()
+    }
+
+    /* Shows or hides the warning banner and sets a message matching the model's problem */
+    private fun applyModelState(state: ModelHelper.ModelState) {
+        val message: Int? = when (state) {
+            ModelHelper.ModelState.VALID -> null
+            ModelHelper.ModelState.NOT_SELECTED -> R.string.banner_model_missing
+            ModelHelper.ModelState.UNREADABLE -> R.string.banner_model_unreadable
+            ModelHelper.ModelState.INVALID_FORMAT -> R.string.banner_model_invalid
+        }
+        warningBanner?.visibility = if (message != null) View.VISIBLE else View.GONE
+        if (message != null) warningText?.setText(message)
     }
 
     /* Shows a dialog with Whisper model download guidance */
@@ -158,8 +210,26 @@ class SettingsFragment: PreferenceFragmentCompat () {
             .show()
     }
 
-    /* Handles a model file picked via SAF: persists read access, stores URI + display name */
+    /* Handles a model file picked via SAF: validates it off the main thread, then either stores it or rejects it (keeping the previous model) */
     private fun onModelPicked(uri: Uri) {
+        val context = requireContext().applicationContext
+        Thread {
+            val state: ModelHelper.ModelState = ModelHelper.checkModel(context, uri)
+            mainHandler.post {
+                if (!isAdded) return@post
+                if (state == ModelHelper.ModelState.VALID) {
+                    storeModel(uri)
+                } else {
+                    // a non-model file is never saved — the previously selected model (if any) stays put
+                    Toast.makeText(context, R.string.toast_model_invalid, Toast.LENGTH_SHORT).show()
+                }
+                refreshModelState()
+            }
+        }.start()
+    }
+
+    /* Persists read access to a validated model file and stores its URI + display name */
+    private fun storeModel(uri: Uri) {
         val resolver = requireContext().contentResolver
         // release the previous model's persistable grant so it does not leak (SAF caps persisted grants)
         val previousUri: String = PreferencesHelper.loadModelUri()

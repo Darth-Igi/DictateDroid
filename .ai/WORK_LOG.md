@@ -2,11 +2,10 @@
 
 ## Current state
 
-Phase P3 in progress — P3.2 done: `ModelHelper` is the shared model-validity
-source of truth (URI / readability / GGML-magic → `ModelState`);
-grant-release-on-re-pick fixed. Next: P3.3 (invalid-model warning in settings —
-also removes the temporary `onResume` verification hook) or P4.1 (IME skeleton)
-— both unblocked.
+Phase P3 complete — model selection & validation done (SAF picker + persisted URI, shared
+`ModelHelper` validity check, invalid-model banner in settings with pick-time rejection).
+Next: Phase P4 (IME shell & registration, starting P4.1) — also P6.1 (vendor whisper.cpp)
+is unblocked. Plan P4 via JOB_PLAN_TASK.md.
 
 ## Open issues
 
@@ -21,8 +20,6 @@ also removes the temporary `onResume` verification hook) or P4.1 (IME skeleton)
   `ggerganov/whisper.cpp` on Hugging Face and specific q5_1 files — re-check
   before release that these are still the canonical hosts/names.
 - **Reboot persistence of the SAF grant** (P3.1): one manual reboot check.
-- **Temporary verification hook (P3.2):** `SettingsFragment.onResume` logs model
-  validity off-main via a raw `Thread` — remove when P3.3 wires the warning row.
 - **AGP vs compileSdk minor mismatch (harmless warning):** `app/build.gradle.kts`
   sets compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was
   tested only up to 37.0. Silence by dropping `minorApiLevel = 1` (→ 37.0) or
@@ -70,6 +67,32 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — Phase P3 complete
+- Outcome: done
+- Summary: model selection & validation built — SAF picker with persisted URI, shared
+  `ModelHelper` validity check (URI / readability / GGML magic), and an invalid-model
+  banner in settings with pick-time rejection (bad picks are Toast-rejected, never saved).
+- Open issues carried forward: reboot-persistence of the SAF grant (one manual check);
+  model-recommendation names may age (P2.3); AGP-vs-compileSdk-37.1 harmless build warning;
+  androidx.preference maintenance-mode risk.
+
+### 2026-07-09 — P3.3 — Invalid-model warning in settings
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/layout/activity_main.xml` (new `model_warning_banner` wrapped with the fragment container under the app bar)
+    - `app/src/main/res/drawable/ic_warning_24.xml` (new; Material warning vector, fillColor `?attr/colorOnErrorContainer`)
+    - `app/src/main/res/values/strings.xml` (banner messages, choose-file button, `toast_model_invalid`)
+    - `app/src/main/java/org/y20k/voxscribe/helpers/ModelHelper.kt` (added `checkModel(context, uri)` overload)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` (banner wiring; validate-then-Toast pick; removed temporary P3.2 onResume hook)
+- Notes:
+    - **Visual solution = custom Material banner (user choice over preference-row / Snackbar).** No stock Banner widget exists in Material Components for Android (issue #74 open, docs "yet to be completed", library in maintenance mode) — assembled from stock views (LinearLayout + `?attr/colorErrorContainer` + TextButton), so no custom-drawn widget. Hosted in `activity_main.xml` above the list; toolbar stays pinned above it.
+    - **Scope expansion (user-approved):** `activity_main.xml`, `ModelHelper.kt`, new `ic_warning_24.xml` are outside P3.3's allowed files — taken to host the banner, keep validation single-sourced, and supply the icon (reused in P4.2/P7.2).
+    - **Picker stays `*/*` — SAF can't filter by extension** and GGML `.bin` has no reliable MIME (a MIME filter risks hiding the real model). Instead a bad pick is rejected at pick time: `onModelPicked` validates the picked URI off-main via `ModelHelper.checkModel(context, uri)`; invalid → Toast + never saved (previous valid model kept), valid → `storeModel()`.
+    - **Banner = single source of truth:** visible whenever the *stored* model isn't VALID, per-state message (missing / unreadable / invalid format); `onResume` re-check surfaces a behind-the-back deletion.
+    - **Vector fillColor uses a theme attr** (`?attr/colorOnErrorContainer`), not hardcoded hex (user convention) — color lives in the drawable, no ImageView tint.
+    - **Off-main still a raw `Thread`** (coroutines deferred to P5.2); result posted to `mainHandler`, guarded by `isAdded`; banner refs nulled in `onDestroyView`.
+    - Verified: compiles; all four acceptance cases pass + pick-time Toast rejection keeps a previously-valid model.
 
 ### 2026-07-09 — P3.2 — Shared model validity check (ModelHelper)
 - Outcome: done

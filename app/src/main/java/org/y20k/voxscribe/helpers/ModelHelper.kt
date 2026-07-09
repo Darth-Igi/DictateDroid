@@ -51,6 +51,14 @@ object ModelHelper {
     }
 
 
+    /* Checks a specific model file URI (e.g. one just picked, before it is stored) — blocking I/O, so call off the main thread */
+    fun checkModel(context: Context, uri: Uri): ModelState {
+        val state: ModelState = readModelState(context, uri)
+        Log.v(TAG, "Model validity check result for picked URI: $state")
+        return state
+    }
+
+
     /* Opens the model file and inspects its header for the ggml magic number */
     private fun readModelState(context: Context, uri: Uri): ModelState {
         return try {

@@ -12,6 +12,13 @@
     <string name="pref_model_category_title">Model</string>
     <string name="pref_model_file_title">Model file</string>
     <string name="pref_model_file_summary_none">No model selected</string>
+    <!-- settings: model warning banner (shown when no usable Whisper model is selected) -->
+    <string name="banner_model_missing">No Whisper model selected.</string>
+    <string name="banner_model_unreadable">Your Whisper model can\'t be opened — it may have been moved or deleted.</string>
+    <string name="banner_model_invalid">The selected file isn\'t a valid Whisper model.</string>
+    <string name="banner_model_choose_button">Choose file</string>
+    <!-- toast: shown when a picked file is not a valid Whisper model -->
+    <string name="toast_model_invalid">That file isn\'t a valid Whisper model.</string>
     <string name="pref_model_info_title">Model download guidance</string>
     <string name="pref_model_info_summary">Which Whisper model to download and where</string>
     <string name="model_info_dialog_title">Download a Whisper model</string>

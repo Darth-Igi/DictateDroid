@@ -172,7 +172,7 @@ and layout space, nothing more.
         - Verified by log output for: valid model file, deleted file, renamed
           file, non-model file (e.g. a JPEG renamed to `.bin`).
 
-- [ ] **P3.3 — Invalid-model warning in settings**
+- [x] **P3.3 — Invalid-model warning in settings**
     - Depends: P3.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt`
