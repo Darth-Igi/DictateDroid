@@ -11,16 +11,17 @@ architecture that `.ai/WORK_PLAN.md` builds. Update as reality lands.
 
 Voice-input IME (keyboard) — push-to-talk speech recording, on-device Whisper
 transcription via whisper.cpp/JNI with a user-supplied model file, transcript
-committed to the focused text field. No main screen; only regular UI is a
-settings screen. Offline, no tracking, no cloud.
+committed to the focused text field. The only regular UI is a settings screen
+(the launcher `MainActivity`). Offline, no tracking, no cloud.
 
 ## Architecture
 
 - **Language:** 100% Kotlin (+ one C++ JNI file for the whisper bridge).
 - **UI system:** XML layouts + manual `findViewById` in `ui/*LayoutHolder`
   classes. No Compose, no ViewBinding/DataBinding plugin.
-- **Navigation:** none — `SettingsActivity` hosts a single
-  `PreferenceFragmentCompat`; no Navigation component.
+- **Navigation:** none — `MainActivity` (launcher) hosts a single
+  `PreferenceFragmentCompat` (`SettingsFragment`) under a `MaterialToolbar`; no
+  Navigation component.
 - **IME:** `VoiceInputService` (`InputMethodService`) with a custom input view
   ("control panel"); registered via `res/xml/method.xml` with one
   `mode="voice"` subtype so keyboard mic buttons can hand off to it.
@@ -30,7 +31,7 @@ settings screen. Offline, no tracking, no cloud.
   `WhisperBridge.kt`); native access serialized on a single-thread dispatcher.
 - **Packages:**
   - root (`org.y20k.voxscribe`) — `Voxscribe` (Application), `VoiceInputService`,
-    `SettingsActivity`, `SettingsFragment`, `PermissionActivity` (transparent
+    `MainActivity`, `SettingsFragment`, `PermissionActivity` (transparent
     trampoline for `RECORD_AUDIO`), `WhisperBridge`, `TranscriptProcessor`,
     `Keys` (constants).
   - `ui/` — `InputViewLayoutHolder` (inflates + wires the input view).
@@ -59,7 +60,7 @@ settings screen. Offline, no tracking, no cloud.
 | `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt` | `Application` subclass — init prefs |
 | `app/src/main/java/org/y20k/voxscribe/Keys.kt` | Constants and preference keys |
 | `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow |
-| `app/src/main/java/org/y20k/voxscribe/SettingsActivity.kt` | Only activity — hosts settings |
+| `app/src/main/java/org/y20k/voxscribe/MainActivity.kt` | Launcher/entry activity — hosts the settings fragment under a toolbar |
 | `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action |
 | `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` | Transparent trampoline for `RECORD_AUDIO` request from the IME |
 | `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` | Kotlin side of the JNI bridge — init/transcribe/release |
@@ -70,6 +71,7 @@ settings screen. Offline, no tracking, no cloud.
 | `app/src/main/java/org/y20k/voxscribe/helpers/RecorderHelper.kt` | `AudioRecord` capture, 16 kHz mono float |
 | `app/src/main/res/xml/method.xml` | IME declaration — voice subtype |
 | `app/src/main/res/layout/input_view.xml` | Control panel layout (mic dominant, reserved V2 container) |
+| `app/src/main/res/layout/activity_main.xml` | Settings screen shell — toolbar + settings-fragment container |
 | `app/src/main/cpp/CMakeLists.txt` | Native build — pulls in submodule |
 | `app/src/main/cpp/whisper_jni.cpp` | JNI implementation |
 | `external/whisper.cpp` | Vendored whisper.cpp (git submodule, pinned tag) |

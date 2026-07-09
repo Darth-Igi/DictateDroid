@@ -88,7 +88,7 @@ and layout space, nothing more.
 
 #### Phase P2 — Settings screen
 
-- [ ] **P2.1 — Replace MainActivity with the settings screen**
+- [x] **P2.1 — Replace MainActivity with the settings screen**
     - Depends: P1.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/SettingsActivity.kt` (new; delete `MainActivity.kt`)
@@ -201,7 +201,7 @@ and layout space, nothing more.
           `android.view.InputMethod` intent filter; `method.xml` declares one
           subtype with `imeSubtypeMode="voice"` (auxiliary flag per research —
           final values may be tuned in P4.4) and points
-          `settingsActivity` at `SettingsActivity`.
+          `settingsActivity` at `MainActivity`.
         - Voxscribe appears under system Settings → On-screen keyboard and can
           be enabled.
         - Once selected (via system IME picker), tapping a text field shows the
@@ -234,7 +234,7 @@ and layout space, nothing more.
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
         - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt`
     - Acceptance criteria:
-        - Settings icon opens `SettingsActivity` (`FLAG_ACTIVITY_NEW_TASK`)
+        - Settings icon opens `MainActivity` (`FLAG_ACTIVITY_NEW_TASK`)
           while the IME stays functional afterwards.
         - Keyboard icon calls `switchToPreviousInputMethod()`; after switching
           from another keyboard to Voxscribe and tapping it, the previous

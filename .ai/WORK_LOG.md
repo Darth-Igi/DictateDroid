@@ -2,8 +2,9 @@
 
 ## Current state
 
-P1.2 done — Phase P1 complete (repo scaffolding + app foundation). Next: P2.1 —
-replace MainActivity with the settings screen (androidx.preference lands here).
+P2.1 done — settings shell live: `MainActivity` hosts `SettingsFragment` under a
+"Voxscribe" toolbar; `androidx.preference` added. Next: P2.2 —
+speech-recognition mode section.
 
 ## Open issues
 
@@ -22,6 +23,9 @@ replace MainActivity with the settings screen (androidx.preference lands here).
   sets compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was
   tested only up to 37.0. Silence by dropping `minorApiLevel = 1` (→ 37.0) or
   bumping AGP when a tested version exists.
+- **`androidx.preference` frozen at 1.2.1 (maintenance mode):** only critical fixes
+  promised; if a future Android release breaks it, options are limited (hand-rolled
+  Views settings, or Compose). Low risk for a static screen.
 
 ## Decisions
 
@@ -62,6 +66,22 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-09 — P2.1 — Replace the placeholder with the settings screen
+- Outcome: done
+- Files changed:
+    - `gradle/libs.versions.toml` + `app/build.gradle.kts` (added `androidx.preference` `preference-ktx` 1.2.1)
+    - `app/src/main/res/values/themes.xml` + `values-night/themes.xml` (added `preferenceTheme` = `@style/PreferenceThemeOverlay`)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` (new; empty `PreferenceFragmentCompat`, programmatic `createPreferenceScreen`)
+    - `app/src/main/res/layout/activity_main.xml` (overwritten; `CoordinatorLayout` + `AppBarLayout`/`MaterialToolbar` + `FragmentContainerView` hosting `SettingsFragment`)
+    - `app/src/main/java/org/y20k/voxscribe/MainActivity.kt` (rewritten; hosts settings, edge-to-edge + insets)
+    - deleted transient `app/src/main/res/layout/activity_settings.xml`
+- Notes:
+    - **Chose `androidx.preference`/`PreferenceFragmentCompat`** despite maintenance-mode status — still the only official Views settings framework, project excludes Compose, matches sibling apps. (Release page has a maintenance-mode banner; the Views settings guide still recommends it.)
+    - **Naming:** kept the entry activity as `MainActivity` (user convention — neutral entry point) instead of `SettingsActivity`; it hosts `SettingsFragment` via `FragmentContainerView` `android:name`. Manifest unchanged (`.MainActivity` already the launcher).
+    - **Scope expanded beyond the plan:** `themes.xml` (both) for the mandatory `preferenceTheme` (each theme redefines `Base.Theme.Voxscribe` independently → both needed, else `PreferenceFragmentCompat` crashes); toolbar → `activity_main.xml` + `MaterialToolbar`, title `@string/app_name`, no up-arrow, no `setSupportActionBar`.
+    - Empty screen built programmatically; no `res/xml/preferences.xml` yet (arrives with real options in P2.2).
+    - Verified: compiles and launches (Voxscribe toolbar + empty settings, no crash).
 
 ### 2026-07-09 — Phase P1 complete
 - Outcome: done
