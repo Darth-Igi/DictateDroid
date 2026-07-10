@@ -338,7 +338,7 @@ and layout space, nothing more.
         - App compiles and runs on the x86_64 emulator; APK contains
           `libwhisper`(+ JNI lib) for both ABIs (verified via APK Analyzer).
 
-- [ ] **P6.2 — JNI bridge: model load from SAF + transcribe entry point**
+- [x] **P6.2 — JNI bridge: model load from SAF + transcribe entry point**
     - Depends: P6.1, P3.2
     - Allowed files:
         - `app/src/main/cpp/whisper_jni.cpp` (new)

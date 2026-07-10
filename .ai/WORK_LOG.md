@@ -2,10 +2,10 @@
 
 ## Current state
 
-Phase P6 in progress — P6.1 done (whisper.cpp v1.9.1 vendored as submodule, CMake/NDK
-native build wired, two per-ABI APKs, `libwhisper.so` packaged). Next ready: P5.1 (mic
-permission) and P6.2 (JNI bridge — depends P6.1 ✓ + P3.2 ✓). Implement via
-JOB_IMPLEMENT_ITERATION.md.
+Phase P6 in progress — P6.1 + P6.2 done (whisper.cpp vendored + built; JNI bridge
+`WhisperBridge` loads the SAF model from a raw fd and exposes
+`transcribe(samples, language)`). Next ready: P5.1 (mic permission — P6.3 needs P5.3,
+so Phase P5 is the path forward). Implement via JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -74,6 +74,44 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-10 — P6.2 — JNI bridge: model load from SAF + transcribe entry point
+- Outcome: done
+- Files changed:
+    - `gradle/libs.versions.toml` + `app/build.gradle.kts` (added `kotlinx-coroutines-android` 1.11.0)
+    - `app/src/main/cpp/whisper_jni.cpp` (new; JNI bridge)
+    - `app/src/main/cpp/CMakeLists.txt` (`whisper_jni` target)
+    - `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` (new; Kotlin bridge)
+    - `app/src/main/java/org/y20k/voxscribe/helpers/ModelHelper.kt` (added `openModelFileDescriptor()`)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (serviceScope + TEMPORARY verification hook)
+- Notes:
+    - **`/proc/self/fd` path failed on-device (one-retry fix): fd-loader callbacks instead.**
+      MediaProvider's FUSE layer denies re-opening `/proc/self/fd/<fd>` with the app's own
+      credentials for SAF-granted files, so `whisper_init_from_file_with_params` could not
+      open the model. Fix = the plan's sanctioned fallback: `whisper_init_with_params` +
+      `whisper_model_loader` (read/eof/close over the raw fd, `detachFd()` transfers
+      ownership, whisper calls close on success *and* failure — verified in source). Side
+      benefit: pipe-backed (cloud-provider) fds now work — the loader is strictly sequential.
+    - **API:** `loadModel(context): Boolean` (fresh fd via `ModelHelper.openModelFileDescriptor`,
+      logs load time), `transcribe(samples, language): String?` (null/"auto" → Whisper
+      auto-detection, logs inference time, trims leading-space tokenizer artifact),
+      `release()`. All serialized on `Dispatchers.IO.limitedParallelism(1)` (stable API
+      since coroutines 1.9; verified in 1.11.0 bytecode) — never on main; `contextPtr`
+      only touched on that dispatcher.
+    - **Transcript crosses JNI as UTF-8 `ByteArray`, not `jstring`** — `NewStringUTF`
+      expects modified UTF-8 and can abort ART on 4-byte sequences (the official example
+      carries this latent bug); Kotlin decodes with `Charsets.UTF_8`.
+    - **`JNI_OnLoad` routes whisper/ggml logs to logcat** via `whisper_log_set` (forwards
+      to `ggml_log_set` — verified); without it native load errors go to stderr and vanish.
+    - `n_threads` left at whisper's default `min(4, cores)` (set in
+      `whisper_full_default_params` — verified). Coroutines dependency pulled forward from
+      P5.2 (user-approved scope expansion) — P5.2 loses that sub-step.
+    - **TEMPORARY hook (user-approved scope expansion): mic FAB → `loadModel` + transcribe
+      2 s of silence, logs transcript — remove in P6.3** when the real push-to-talk wiring
+      lands. The `serviceScope` (`SupervisorJob + Main`, cancelled in `onDestroy`) stays.
+    - Verified (emulator): valid model loads (130 ms) and transcribes (1.1 s for 2 s
+      silence); no-model, deleted file, stale-URI swap, and a crafted magic-valid/garbage-body
+      fake all fail into the error state without crashing.
 
 ### 2026-07-10 — P6.1 — Vendor whisper.cpp and wire the native build
 - Outcome: done

@@ -16,6 +16,7 @@ package org.y20k.voxscribe.helpers
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import org.y20k.voxscribe.Keys
 
@@ -56,6 +57,23 @@ object ModelHelper {
         val state: ModelState = readModelState(context, uri)
         Log.v(TAG, "Model validity check result for picked URI: $state")
         return state
+    }
+
+
+    /* Opens a fresh read-only file descriptor for the stored model file — blocking I/O, so call off the main thread */
+    fun openModelFileDescriptor(context: Context): ParcelFileDescriptor? {
+        val uriString: String = PreferencesHelper.loadModelUri()
+        if (uriString.isEmpty()) {
+            Log.w(TAG, "Unable to open the model file: no model selected.")
+            return null
+        }
+        return try {
+            context.contentResolver.openFileDescriptor(Uri.parse(uriString), "r")
+        } catch (exception: Exception) {
+            // moved/deleted file (FileNotFoundException), revoked grant (SecurityException), or other I/O error
+            Log.w(TAG, "Unable to open the model file. ${exception.localizedMessage}")
+            null
+        }
     }
 
 

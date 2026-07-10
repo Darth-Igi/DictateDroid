@@ -28,7 +28,10 @@ committed to the focused text field. The only regular UI is a settings screen
 - **Native layer:** whisper.cpp vendored as git submodule
   (`external/whisper.cpp`), built by CMake (`app/src/main/cpp/CMakeLists.txt`)
   for `arm64-v8a` + `x86_64`; thin custom JNI bridge (`whisper_jni.cpp` ↔
-  `WhisperBridge.kt`); native access serialized on a single-thread dispatcher.
+  `WhisperBridge.kt`); native access serialized on a single-thread dispatcher
+  (`Dispatchers.IO.limitedParallelism(1)`); whisper/ggml logs routed to logcat
+  via `JNI_OnLoad`; transcript crosses JNI as UTF-8 bytes (`NewStringUTF`
+  aborts on 4-byte UTF-8).
 - **Packages:**
   - root (`org.y20k.voxscribe`) — `Voxscribe` (Application), `VoiceInputService`,
     `MainActivity`, `SettingsFragment`, `PermissionActivity` (transparent
@@ -40,8 +43,9 @@ committed to the focused text field. The only regular UI is a settings screen
 - **DI:** none — manual construction.
 - **Async:** Kotlin coroutines.
 - **Persistence:** `SharedPreferences` via `PreferencesHelper`. No database.
-  Model file stays where the user put it — accessed via persisted SAF URI
-  (`ParcelFileDescriptor` → `/proc/self/fd` path, never copied).
+  Model file stays where the user put it — accessed via persisted SAF URI;
+  native reads the raw fd through `whisper_model_loader` callbacks (never
+  copied; `/proc/self/fd` re-open is FUSE-denied on current Android).
 
 ## Idioms
 
@@ -96,7 +100,7 @@ committed to the focused text field. The only regular UI is a settings screen
 
 | Library | Purpose |
 |---------|---------|
-| whisper.cpp (vendored submodule, MIT) | On-device Whisper inference |
+| whisper.cpp (vendored submodule, pinned tag, MIT) | On-device Whisper inference — update via submodule pin (see Build) |
 | `kotlinx-coroutines-android` | Async (recording, inference off main thread) |
 | `androidx.preference` | Settings screen |
 | `androidx.appcompat` / `material` / `constraintlayout` / `core-ktx` / `activity-ktx` | XML UI stack (template) |
@@ -118,7 +122,19 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   `app/build.gradle.kts` + `gradle/libs.versions.toml` (single source of truth,
   not duplicated here).
 - **Submodule:** clone with `--recurse-submodules` (or
-  `git submodule update --init`) once P6.1 lands.
+  `git submodule update --init`). whisper.cpp is pinned to a release-tag
+  commit — Gradle/CMake build whatever the submodule checkout contains.
+- **Updating whisper.cpp:** move the submodule pin, not a version number:
+  `cd external/whisper.cpp && git fetch --tags && git checkout <new-tag>`,
+  then `git add external/whisper.cpp` + commit in the app repo. Afterwards:
+  full rebuild (C-API breaks surface as compile errors), confirm the CMake
+  options in `app/src/main/cpp/CMakeLists.txt` still exist
+  (`WHISPER_BUILD_*`, `BUILD_SHARED_LIBS`), and re-run a model-load +
+  transcribe smoke test. Version-coupled assumptions to re-verify on larger
+  bumps: GGML magic `0x67676d6c` in `Keys.kt` mirrors whisper's loader (a
+  model-format change, e.g. GGUF, breaks it); whisper calls the model-loader
+  `close` callback on success *and* failure (fd ownership in
+  `whisper_jni.cpp`); `whisper_full_default_params` picks `n_threads`.
 - **Signing:** none in Gradle — manual via Android Studio. Flavors: none.
 
 ## Future work (V2 — noted, not planned)
