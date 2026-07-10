@@ -74,8 +74,8 @@ committed to the focused text field. The only regular UI is a settings screen
 | `app/src/main/res/layout/activity_main.xml` | Settings screen shell — toolbar + settings-fragment container |
 | `app/src/main/cpp/CMakeLists.txt` | Native build — pulls in submodule |
 | `app/src/main/cpp/whisper_jni.cpp` | JNI implementation |
-| `external/whisper.cpp` | Vendored whisper.cpp (git submodule, pinned tag) |
-| `app/build.gradle.kts` | Module config, `externalNativeBuild`, abiFilters |
+| `external/whisper.cpp` | Vendored whisper.cpp (git submodule, pinned v1.9.1) |
+| `app/build.gradle.kts` | Module config, `externalNativeBuild`, ABI splits |
 
 ## System and external APIs in use
 
@@ -110,7 +110,10 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   that way). NDK + CMake required since P6.1 (Android Studio auto-installs).
 - **Native build:** CMake via `externalNativeBuild`; debug builds must pass
   `-DCMAKE_BUILD_TYPE=Release` for the native part — debug-built whisper is
-  unusably slow. `abiFilters`: `arm64-v8a`, `x86_64` (x86_64 = emulator loop).
+  unusably slow. ABIs via `splits.abi` (`arm64-v8a`, `x86_64`; x86_64 = emulator
+  loop), `isUniversalApk = false` → one APK per ABI for direct releases. F-Droid
+  builds a universal APK instead (fdroiddata `prebuild` sed flips `universalApk`),
+  as with Trackbook.
 - **SDK / versions:** SDK levels and dependency versions live in
   `app/build.gradle.kts` + `gradle/libs.versions.toml` (single source of truth,
   not duplicated here).

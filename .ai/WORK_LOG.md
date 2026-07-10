@@ -2,10 +2,10 @@
 
 ## Current state
 
-Phase P4 (IME shell & registration) complete — Voxscribe works as a voice IME at the shell
-level (registered, panel, buttons, emulator handoff verified with HeliBoard). Next: P5.1 (mic
-permission & recording) — P6.1 (vendor whisper.cpp) also unblocked. Both already planned;
-implement via JOB_IMPLEMENT_ITERATION.md.
+Phase P6 in progress — P6.1 done (whisper.cpp v1.9.1 vendored as submodule, CMake/NDK
+native build wired, two per-ABI APKs, `libwhisper.so` packaged). Next ready: P5.1 (mic
+permission) and P6.2 (JNI bridge — depends P6.1 ✓ + P3.2 ✓). Implement via
+JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -32,6 +32,11 @@ implement via JOB_IMPLEMENT_ITERATION.md.
 
 ## Decisions
 
+- 2026-07-10 — **ABI splits, no versionCode offset; F-Droid builds universal.**
+  `splits.abi` (arm64-v8a + x86_64), `isUniversalApk = false` → two per-ABI APKs for
+  direct releases. F-Droid overrides splits via an fdroiddata `prebuild` sed to build a
+  single universal APK, so no per-ABI versionCode offset is needed (that's a Play-only
+  requirement). Mirrors Trackbook.
 - 2026-07-09 — **Whisper backend: vendored whisper.cpp (git submodule) +
   CMake/NDK + custom thin JNI bridge.** Confirmed against alternatives:
   official repo ships a maintained Kotlin/JNI Android example; FUTO Voice
@@ -69,6 +74,35 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-10 — P6.1 — Vendor whisper.cpp and wire the native build
+- Outcome: done
+- Files changed:
+    - `.gitmodules` + `external/whisper.cpp` (new submodule, pinned v1.9.1 = commit f049fff9)
+    - `app/src/main/cpp/CMakeLists.txt` (new)
+    - `app/build.gradle.kts` (externalNativeBuild + splits)
+- Notes:
+    - **whisper.cpp v1.9.1** (github.com/ggml-org/whisper.cpp) as git submodule at
+      `external/whisper.cpp`; gitlink records the tag commit.
+    - **CMakeLists** builds whisper.cpp via `add_subdirectory` with
+      `BUILD_SHARED_LIBS ON` (so `libwhisper.so` + ggml `.so` land in the APK) and
+      whisper tests/examples/server OFF. No JNI target yet — that's P6.2.
+    - **Gradle:** `externalNativeBuild.cmake` path + `version = "3.22.1"`;
+      `-DCMAKE_BUILD_TYPE=Release` argument forces a Release native build for every
+      variant incl. debug (speed). ABI set = `splits.abi` include arm64-v8a + x86_64.
+    - **abiFilters removed (one-retry fix):** initial `ndk.abiFilters` conflicted with
+      `splits.abi` ("Conflicting configuration" error) — AGP forbids both. `splits.abi`
+      include now solely governs which ABIs compile and package.
+    - **ABI splits (user choice), `isUniversalApk = false` → two per-ABI APKs**, matching
+      Trackbook. No versionCode offset: F-Droid and sideload accept per-ABI APKs sharing
+      one versionCode (distinct codes are a *Google Play* rule, not F-Droid's — Trackbook
+      proves it). Per-ABI APKs benefit direct Codeberg releases.
+    - **F-Droid publishes universal, not split:** Trackbook's fdroiddata recipe patches
+      build.gradle at build time (`sed … /enable true/d … universalApk false→true`), so
+      F-Droid ships one universal APK. When Voxscribe hits fdroiddata, add the same
+      `prebuild` sed. Universal APK will be larger (both `libwhisper.so` sets) — expected.
+    - Verified (emulator): compiles + runs unchanged; `libwhisper.so` present in both
+      per-ABI debug APKs (APK Analyzer).
 
 ### 2026-07-09 — Phase P4 complete
 - Outcome: done

@@ -324,7 +324,7 @@ and layout space, nothing more.
 
 #### Phase P6 — Whisper engine & commit
 
-- [ ] **P6.1 — Vendor whisper.cpp and wire the native build**
+- [x] **P6.1 — Vendor whisper.cpp and wire the native build**
     - Depends: P1.1
     - Allowed files:
         - `.gitmodules` + `external/whisper.cpp` (new git submodule)
@@ -354,7 +354,27 @@ and layout space, nothing more.
           (whisper.cpp contexts are not thread-safe); never called on main.
         - Loading the picked model logs success + load time; an invalid model
           returns an error state instead of crashing.
-
+    - Implementation note (pitfalls + safe approach):
+      - whisper.cpp is plain C++ (`fopen`) and cannot consume content URIs;
+        the `/proc/self/fd/<fd>` path is the standard bridge and needs no
+        native changes.
+      - Keep the `ParcelFileDescriptor` alive until `whisper_init_*` returns
+        (hold a reference or `detachFd()`) — a GC'd/closed PFD leaves the
+        `/proc` path dangling.
+      - Open a *fresh* fd for the native load; do not reuse the fd from the
+        P3.2 magic-number check (read position is not guaranteed to rewind).
+      - Edge case: some DocumentsProviders (cloud, e.g. Drive) return a
+        pipe instead of a seekable file-backed fd; re-opening a pipe via
+        `/proc` fails. Local storage / Downloads — the target scenario —
+        always yield seekable fds. Treat any native load failure as the
+        invalid-model state (already required above), never as a crash.
+      - Fallbacks if the fd path ever fails in the wild (no redesign
+        needed): `whisper_init_from_buffer_with_params` (read model into
+        memory via `ContentResolver`; transient double memory) or
+        `whisper_init_with_params` with a `whisper_model_loader`
+        (read/eof/close callbacks over the fd). Verified present in current
+        whisper.cpp master.
+    
 - [ ] **P6.3 — End-to-end transcription (log only)**
     - Depends: P6.2, P5.3
     - Allowed files:
