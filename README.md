@@ -2,6 +2,7 @@ README
 ======
 
 # Voxscribe
+<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/icon.png" width="192" />
 
 **Work in progress — not yet released.**
 
