@@ -42,6 +42,7 @@ class InputViewLayoutHolder(context: Context) {
     val recordingIndicator: LinearLayout
     val countdownText: TextView
     val modelWarningView: LinearLayout
+    val modelWarningText: TextView
 
 
     /* Init: inflate through the app's Material theme and wire the views */
@@ -59,6 +60,7 @@ class InputViewLayoutHolder(context: Context) {
         recordingIndicator = rootView.findViewById(R.id.recording_indicator)
         countdownText = rootView.findViewById(R.id.countdown_text)
         modelWarningView = rootView.findViewById(R.id.model_warning_view)
+        modelWarningText = rootView.findViewById(R.id.model_warning_text)
     }
 
 }

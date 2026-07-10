@@ -274,7 +274,7 @@ and layout space, nothing more.
 
 #### Phase P5 — Mic permission & recording
 
-- [ ] **P5.1 — RECORD_AUDIO permission flow with trampoline activity**
+- [x] **P5.1 — RECORD_AUDIO permission flow with trampoline activity**
     - Depends: P4.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` (new)

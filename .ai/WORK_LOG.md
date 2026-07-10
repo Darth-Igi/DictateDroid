@@ -2,10 +2,11 @@
 
 ## Current state
 
-Phase P6 in progress — P6.1 + P6.2 done (whisper.cpp vendored + built; JNI bridge
-`WhisperBridge` loads the SAF model from a raw fd and exposes
-`transcribe(samples, language)`). Next ready: P5.1 (mic permission — P6.3 needs P5.3,
-so Phase P5 is the path forward). Implement via JOB_IMPLEMENT_ITERATION.md.
+Phase P5 in progress — P5.1 done (RECORD_AUDIO permission flow via a transparent
+`PermissionActivity` trampoline; denied state shown on the input panel through the reused
+warning banner). P6.1 + P6.2 also done (whisper.cpp vendored + built; JNI bridge
+`WhisperBridge` loads the SAF model from a raw fd and exposes `transcribe(samples, language)`).
+Next ready: P5.2 (push-to-talk `AudioRecord` capture). Implement via JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -74,6 +75,23 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-11 — P5.1 — RECORD_AUDIO permission flow with trampoline activity
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/values/strings.xml` (added `input_view_permission_denied`)
+    - `app/src/main/AndroidManifest.xml` (RECORD_AUDIO uses-permission; registered transparent `.PermissionActivity`)
+    - `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` (new; transparent trampoline)
+    - `app/src/main/res/layout/input_view.xml` (added `@+id/model_warning_text` — scope expansion)
+    - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt` (added `modelWarningText` ref)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (permission gate, banner wiring, onWindowShown refresh, helpers)
+- Notes:
+    - **Trampoline, not MainActivity:** an `InputMethodService` is not an Activity and cannot request runtime permissions; MainActivity is full-screen, so reusing it would eject the user into settings mid-typing. `PermissionActivity` is a transparent `ComponentActivity` (NOT `AppCompatActivity` — that demands a `Theme.AppCompat` theme and would crash under the platform `Theme.Translucent.NoTitleBar`), launched with `FLAG_ACTIVITY_NEW_TASK` + `excludeFromRecents`. Requests RECORD_AUDIO then finishes; permanent denial (`denied && !shouldShowRequestPermissionRationale`) routes to the OS app-info page — no persisted "asked before" flag, so `Keys`/`PreferencesHelper` untouched.
+    - **Denied state reuses `model_warning_view`** (user choice over a dedicated view or two stacked warnings): banner "Microphone access needed. Tap to grant.", mic FAB disabled, banner tap re-requests. **P7.2/P7.3 reconciliation (carried):** P7.2 adds the invalid-model warning to this same banner; P7.3 already requires "never two overlapping warnings" — agreed priority **permission before model** (permission is the proximate record-time blocker and the model issue is also shown in the settings banner, so the panel's single slot goes to permission). The banner `onClick` is permission-only today and must become state-aware in P7.2/P7.3.
+    - **FAB disabled when no permission** (user choice; overrode criterion-1's literal "mic press launches"): the banner is the request trigger. Kept a defensive action-time `hasRecordAudioPermission()` check on the FAB — a mid-session revoke while the panel stays shown isn't caught by `onWindowShown`.
+    - **Re-evaluation hook = `onWindowShown()`** (not `onStartInputView`): fires reliably when the IME window reappears after the trampoline/settings close — verified both grant-via-dialog and grant-via-system-settings clear the banner and re-enable the mic with no IME restart.
+    - **Banner text got a real id:** replaced the initial `getChildAt(1)` with `@+id/model_warning_text` (user-directed scope expansion into `input_view.xml`).
+    - Verified (emulator): all six manual cases pass — no-permission banner + disabled mic; banner tap → system dialog over the host app; grant → ready; plain deny → re-ask; permanent deny → OS app-info page; grant via settings → panel refreshes on return.
 
 ### 2026-07-10 — P6.2 — JNI bridge: model load from SAF + transcribe entry point
 - Outcome: done
