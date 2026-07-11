@@ -20,6 +20,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.constraintlayout.widget.Group
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -39,9 +40,9 @@ class InputViewLayoutHolder(context: Context) {
     val languageSwitcher: MaterialButtonToggleGroup
     val languageButtonOne: MaterialButton
     val languageButtonTwo: MaterialButton
-    val recordingIndicator: LinearLayout
+    val recordingIndicator: Group
     val countdownText: TextView
-    val modelWarningView: LinearLayout
+    val modelWarningView: Group
     val modelWarningText: TextView
 
 
@@ -49,7 +50,7 @@ class InputViewLayoutHolder(context: Context) {
     init {
         // inflate through the app's Material theme; the IME's own context lacks the
         // Material attributes (colorSurface, textAppearance*) this layout references
-        val themedContext: Context = ContextThemeWrapper(context, R.style.Theme_Voxscribe)
+        val themedContext: Context = ContextThemeWrapper(context, R.style.AppTheme)
         rootView = LayoutInflater.from(themedContext).inflate(R.layout.input_view, null)
         recordButton = rootView.findViewById(R.id.record_button)
         settingsButton = rootView.findViewById(R.id.settings_button)
