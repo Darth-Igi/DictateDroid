@@ -13,7 +13,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/input_view_root"
     android:layout_width="match_parent"
-    android:layout_height="240dp"
+    android:layout_height="wrap_content"
     android:background="?attr/colorSurface"
     android:padding="8dp">
 
@@ -24,9 +24,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:contentDescription="@string/descr_settings_button"
-        app:icon="@drawable/ic_settings_24"
+        app:icon="@drawable/ic_settings_filled_24"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@+id/model_warning_view" />
 
     <!-- return to the previous keyboard: small, top-end corner -->
     <com.google.android.material.button.MaterialButton
@@ -35,15 +35,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:contentDescription="@string/descr_keyboard_button"
-        app:icon="@drawable/ic_keyboard_24"
+        app:icon="@drawable/ic_keyboard_filled_24"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@+id/model_warning_view" />
 
     <!-- model warning row (shown by P7.2 when no usable model is selected) -->
     <LinearLayout
         android:id="@+id/model_warning_view"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone"
@@ -73,12 +74,13 @@
         android:id="@+id/language_switcher"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="8dp"
         android:contentDescription="@string/descr_language_switcher"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@id/record_button"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/settings_button"
         app:selectionRequired="true"
         app:singleSelection="true"
         tools:visibility="visible">
@@ -104,26 +106,26 @@
         android:id="@+id/record_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
         android:text="@string/record_button_label"
         app:icon="@drawable/ic_mic_24"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@+id/recording_indicator"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintStart_toStartOf="parent" />
 
     <!-- recording indicator + countdown (shown while recording, P5): centered below the mic -->
     <LinearLayout
         android:id="@+id/recording_indicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="24dp"
         android:contentDescription="@string/descr_recording"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/record_button"
         tools:visibility="visible">
 
         <com.google.android.material.progressindicator.CircularProgressIndicator

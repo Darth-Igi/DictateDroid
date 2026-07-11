@@ -74,6 +74,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val autoDetectSwitch = SwitchPreferenceCompat(context).apply {
             key = Keys.PREF_AUTO_DETECT_LANGUAGE
             title = getString(R.string.pref_auto_detect_language_title)
+            setIcon(R.drawable.ic_robot_24)
             summary = getString(R.string.pref_auto_detect_language_summary)
             setDefaultValue(Keys.DEFAULT_AUTO_DETECT_LANGUAGE)
         }
@@ -88,6 +89,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val languageOne = ListPreference(context).apply {
             key = Keys.PREF_LANGUAGE_ONE
             title = getString(R.string.pref_language_one_title)
+            setIcon(R.drawable.ic_flag_circle_24)
             entries = languageNames
             entryValues = languageCodes
             setDefaultValue(Keys.DEFAULT_LANGUAGE_ONE)
@@ -98,6 +100,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val languageTwo = ListPreference(context).apply {
             key = Keys.PREF_LANGUAGE_TWO
             title = getString(R.string.pref_language_two_title)
+            setIcon(R.drawable.ic_flag_circle_filled_24)
             entries = languageNames
             entryValues = languageCodes
             setDefaultValue(Keys.DEFAULT_LANGUAGE_TWO)
@@ -125,6 +128,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         // model file picker: launches SAF, persists the read grant, stores URI + display name
         modelFilePreference = Preference(context).apply {
             title = getString(R.string.pref_model_file_title)
+            setIcon(R.drawable.ic_file_24)
             isPersistent = false
             setOnPreferenceClickListener {
                 modelPickerLauncher.launch(arrayOf("*/*"))
@@ -138,6 +142,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val modelInfo = Preference(context).apply {
             title = getString(R.string.pref_model_info_title)
             summary = getString(R.string.pref_model_info_summary)
+            setIcon(R.drawable.ic_info_24)
             isPersistent = false
             setOnPreferenceClickListener {
                 showModelInfoDialog()
@@ -156,6 +161,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val enableKeyboard = Preference(context).apply {
             title = getString(R.string.pref_enable_keyboard_title)
             summary = getString(R.string.pref_enable_keyboard_summary)
+            setIcon(R.drawable.ic_settings_24)
             isPersistent = false
             setOnPreferenceClickListener {
                 runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
@@ -168,6 +174,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val switchKeyboard = Preference(context).apply {
             title = getString(R.string.pref_switch_keyboard_title)
             summary = getString(R.string.pref_switch_keyboard_summary)
+            setIcon(R.drawable.ic_keyboard_24)
             isPersistent = false
             setOnPreferenceClickListener {
                 val inputMethodManager = requireContext().getSystemService(InputMethodManager::class.java)
