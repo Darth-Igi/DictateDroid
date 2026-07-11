@@ -19,9 +19,13 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.y20k.voxscribe.helpers.ModelHelper
+import org.y20k.voxscribe.helpers.PreferencesHelper
 
 
 /*
@@ -41,18 +45,34 @@ object WhisperBridge {
     private var contextPtr: Long = 0L
 
 
+    /* The stored model URI the resident context was loaded from — decides reuse vs. reload; only touched on whisperDispatcher */
+    private var loadedModelUri: String? = null
+
+
+    /* Engine-lifetime scope for teardown that must outlive a single service (a service's serviceScope is cancelled in onDestroy) */
+    private val engineScope: CoroutineScope = CoroutineScope(SupervisorJob() + whisperDispatcher)
+
+
     init {
         System.loadLibrary("whisper_jni")
     }
 
 
-    /* Loads the stored model file into a native whisper context — replaces a previously loaded model */
-    suspend fun loadModel(context: Context): Boolean = withContext(whisperDispatcher) {
-        // always release and load fresh — the model lifecycle (lazy load, reuse, reload on change) arrives in P6.5
-        if (contextPtr != 0L) {
-            nativeRelease(contextPtr)
-            contextPtr = 0L
+    /* Ensures a native context for the stored model: reuses the resident one, reloads when the picked model changed, loads lazily on first use */
+    suspend fun ensureModelLoaded(context: Context): Boolean = withContext(whisperDispatcher) {
+        val storedUri: String = PreferencesHelper.loadModelUri()
+        if (storedUri.isEmpty()) {
+            // no model selected — drop any resident context and report failure
+            releaseContext()
+            return@withContext false
         }
+        if (contextPtr != 0L && storedUri == loadedModelUri) {
+            // the same model is still resident — reuse it and skip the (seconds-long) load
+            Log.i(TAG, "Reusing the loaded model.")
+            return@withContext true
+        }
+        // no context yet, or the picked model changed — drop the old one and load fresh
+        releaseContext()
         val startTime: Long = SystemClock.elapsedRealtime()
         val fileDescriptor: ParcelFileDescriptor? = ModelHelper.openModelFileDescriptor(context)
         if (fileDescriptor == null) {
@@ -64,6 +84,7 @@ object WhisperBridge {
         // layer on current Android; detachFd hands ownership to native, which closes it
         contextPtr = nativeInit(fileDescriptor.detachFd())
         if (contextPtr != 0L) {
+            loadedModelUri = storedUri
             Log.i(TAG, "Model loaded in ${SystemClock.elapsedRealtime() - startTime} ms.")
             true
         } else {
@@ -86,17 +107,33 @@ object WhisperBridge {
             return@withContext null
         }
         Log.i(TAG, "Transcribed ${samples.size} samples in ${SystemClock.elapsedRealtime() - startTime} ms.")
-        // whisper prefixes segments with a space (tokenizer artifact) — trim the edges
-        String(transcriptBytes, Charsets.UTF_8).trim()
+        // whisper prefixes segments with a space (tokenizer artifact); it also emits "[BLANK_AUDIO]"
+        // for silence / non-speech (whisper.cpp's own example strips it the same way) — drop it, then trim
+        String(transcriptBytes, Charsets.UTF_8).replace("[BLANK_AUDIO]", "").trim()
     }
 
 
-    /* Releases the native whisper context */
+    /* Releases the native whisper context (suspend — resumes on whisperDispatcher) */
     suspend fun release() = withContext(whisperDispatcher) {
+        if (contextPtr != 0L) {
+            releaseContext()
+            Log.i(TAG, "Model released.")
+        }
+    }
+
+
+    /* Releases the native context from a service's onDestroy — queued on whisperDispatcher after any in-flight work, so it never frees a context mid-transcription */
+    fun releaseAsync() {
+        engineScope.launch { release() }
+    }
+
+
+    /* Frees the native context and forgets the loaded model — only call while on whisperDispatcher */
+    private fun releaseContext() {
         if (contextPtr != 0L) {
             nativeRelease(contextPtr)
             contextPtr = 0L
-            Log.i(TAG, "Model released.")
+            loadedModelUri = null
         }
     }
 

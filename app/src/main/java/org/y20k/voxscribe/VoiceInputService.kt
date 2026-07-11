@@ -111,6 +111,8 @@ class VoiceInputService: InputMethodService () {
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
+        // free the resident native model — releaseAsync queues on the whisper dispatcher, so it waits out any in-flight transcription
+        WhisperBridge.releaseAsync()
     }
 
 
@@ -133,7 +135,7 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Stops capture, cancels the countdown, hides the indicator, and hands the samples off — transcription arrives in P6.3 */
+    /* Stops capture, cancels the countdown, hides the indicator, then transcribes the samples off the main thread */
     private fun stopRecording() {
         if (!RecorderHelper.isRecording) return
         cancelCountdown()
@@ -141,7 +143,41 @@ class VoiceInputService: InputMethodService () {
         serviceScope.launch {
             val samples: FloatArray = RecorderHelper.stop()
             Log.i(TAG, "Push-to-talk captured ${samples.size} samples.")
+            // skip the phantom zero-sample capture (the cap+release double-stop edge, → P7.3) — no point loading the model for it
+            if (samples.isNotEmpty()) {
+                transcribe(samples)
+            }
         }
+    }
+
+
+    /* Ensures the model is loaded, transcribes the captured samples, and commits the result to the focused field */
+    private suspend fun transcribe(samples: FloatArray) {
+        showBusyState(true)
+        try {
+            // loads lazily on first use, reuses the resident model, reloads if the picked model changed;
+            // false means no usable model (none selected / unreadable) — skip quietly, the panel warning is P7.2
+            if (WhisperBridge.ensureModelLoaded(this)) {
+                // null language enables whisper's auto-detection; the favourite-language selector is wired in P7.1
+                val transcript: String? = WhisperBridge.transcribe(samples, null)
+                if (transcript != null) {
+                    Log.i(TAG, "Transcript: $transcript")
+                    commitTranscript(transcript)
+                }
+            }
+        } finally {
+            showBusyState(false)
+        }
+    }
+
+
+    /* Runs the transcript through the V2 processor seam and commits it into the focused field at the cursor */
+    private fun commitTranscript(transcript: String) {
+        val text: String = TranscriptProcessor.process(transcript)
+        // empty result commits nothing; the "nothing recognized" feedback for this case arrives in P7.3
+        if (text.isEmpty()) return
+        // currentInputConnection is null when the field is gone (e.g. the user left mid-transcription) — commits nothing
+        currentInputConnection?.commitText(text, 1)
     }
 
 
@@ -169,7 +205,22 @@ class VoiceInputService: InputMethodService () {
     /* Shows or hides the recording indicator on the panel */
     private fun showRecordingState(recording: Boolean) {
         if (!::layoutHolder.isInitialized) return
-        layoutHolder.recordingIndicator.visibility = if (recording) View.VISIBLE else View.GONE
+        layoutHolder.recordingIndicator.visibility = if (recording) View.VISIBLE else View.INVISIBLE
+    }
+
+
+    /* Shows or hides the transcribing busy state: spinner in the slot, countdown text view relabelled "Transcribing…" and disabled */
+    private fun showBusyState(busy: Boolean) {
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.recordButton.isEnabled = !busy
+        if (busy) {
+            // reuse the countdown text view
+            layoutHolder.countdownText.setText(R.string.input_view_transcribing)
+            layoutHolder.recordingIndicator.visibility = View.VISIBLE
+         } else {
+            layoutHolder.recordingIndicator.visibility = View.INVISIBLE
+            layoutHolder.countdownText.text = ""
+        }
     }
 
 
