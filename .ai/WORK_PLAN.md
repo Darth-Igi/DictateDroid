@@ -443,7 +443,7 @@ and layout space, nothing more.
           English text; auto mode handles both without selection (manual
           speech test).
 
-- [ ] **P7.2 — Invalid-model warning on the input view**
+- [x] **P7.2 — Invalid-model warning on the input view**
     - Depends: P6.5
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`

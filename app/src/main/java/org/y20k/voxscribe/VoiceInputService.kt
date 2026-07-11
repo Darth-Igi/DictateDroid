@@ -29,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.y20k.voxscribe.helpers.ModelHelper
 import org.y20k.voxscribe.helpers.PreferencesHelper
 import org.y20k.voxscribe.helpers.RecorderHelper
 import org.y20k.voxscribe.ui.InputViewLayoutHolder
@@ -65,10 +67,8 @@ class VoiceInputService: InputMethodService () {
         layoutHolder = InputViewLayoutHolder(this)
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchToPreviousInputMethod() }
-        // the warning banner currently carries only the mic-permission prompt; tapping it requests the
-        // permission. P7.2 adds the invalid-model case to this same banner and P7.3 arbitrates them
-        // (one warning at a time, permission before model) — make this click state-aware then.
-        layoutHolder.modelWarningView.setOnClickListener { launchPermissionActivity() }
+        // the warning banner's click target is state-dependent (permission vs. model) and is set per state
+        // in refreshPermissionState()/refreshModelState() — permission takes priority, then the model
         // favourite-languages mode: tapping a language button makes it the active transcription language
         layoutHolder.languageSwitcher.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (isChecked) {
@@ -110,6 +110,8 @@ class VoiceInputService: InputMethodService () {
         // re-evaluate on every show, so granting via the trampoline (or system settings) clears the
         // warning and re-enables the mic without restarting the IME
         refreshPermissionState()
+        // permission takes priority; when granted, also verify the model and warn (disabling the mic) if it is unusable
+        refreshModelState()
         // re-read the language mode/favourites (settings may have changed) and reflect them on the panel
         configureLanguageSwitcher()
     }
@@ -286,7 +288,31 @@ class VoiceInputService: InputMethodService () {
             layoutHolder.modelWarningView.visibility = View.GONE
         } else {
             layoutHolder.modelWarningText.setText(R.string.input_view_permission_denied)
+            layoutHolder.modelWarningView.setOnClickListener { launchPermissionActivity() }
             layoutHolder.modelWarningView.visibility = View.VISIBLE
+        }
+    }
+
+
+    /* Reflects the stored model's validity on the panel while the mic permission is held: warns and disables the
+       mic when the shared ModelHelper check reports the model unusable, clears the warning when it is valid */
+    private fun refreshModelState() {
+        if (!::layoutHolder.isInitialized) return
+        // permission has priority and owns the banner; only check the model once the mic permission is granted
+        if (!hasRecordAudioPermission()) return
+        serviceScope.launch {
+            val state: ModelHelper.ModelState = withContext(Dispatchers.IO) { ModelHelper.checkModel(this@VoiceInputService) }
+            // a permission revoke during the off-main check hands the banner back to permission handling
+            if (!hasRecordAudioPermission()) return@launch
+            if (state == ModelHelper.ModelState.VALID) {
+                layoutHolder.modelWarningView.visibility = View.GONE
+                layoutHolder.recordButton.isEnabled = true
+            } else {
+                layoutHolder.modelWarningText.setText(R.string.input_view_model_warning)
+                layoutHolder.modelWarningView.setOnClickListener { openSettings() }
+                layoutHolder.modelWarningView.visibility = View.VISIBLE
+                layoutHolder.recordButton.isEnabled = false
+            }
         }
     }
 

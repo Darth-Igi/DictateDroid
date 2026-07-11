@@ -2,12 +2,11 @@
 
 ## Current state
 
-Phase P7 (language modes & polish) underway — P7.1 done: the on-panel language selector is wired
-(favourite mode toggles between the two favourites and passes the ISO code to `WhisperBridge`;
-auto-detect mode hides the selector and transcribes with auto). Committed transcripts now get a trailing
-space so consecutive dictations don't run together. Phases P1–P6 done, plus P7.1.
-Next: P7.2 (invalid-model warning on the input view), depends on P6.5 (done). Implement via
-JOB_IMPLEMENT_ITERATION.md.
+Phase P7 (language modes & polish) underway — P7.1 + P7.2 done. P7.2: the input panel now surfaces the
+no-/invalid-model state — on window show, once mic permission is held, the shared `ModelHelper` check runs
+off-main and a non-VALID model shows the warning banner + disables the mic (permission-before-model priority);
+picking a valid model clears it on next show. Phases P1–P6 done, plus P7.1–P7.2.
+Next: P7.3 (edge-state sweep), depends on P7.1 + P7.2 (both done). Implement via JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -48,6 +47,11 @@ JOB_IMPLEMENT_ITERATION.md.
   the invalid state on settings re-entry. Polish → P7.4 (touches
   `SettingsFragment.kt`, not in P7.4's allowed files yet — add it there, or a
   small dedicated fix).
+- **Panel model-warning tap opens settings unscrolled:** P7.2's banner tap calls
+  plain `openSettings()`; criterion 1's "scrolled/focused on the model picker" was
+  deferred (needs `SettingsFragment`/`MainActivity`, outside P7.2's allowed files).
+  Settings already shows its own top banner, so the user still lands on the problem.
+  Add scroll-to-preference in P7.4 or a small dedicated fix.
 
 ## Decisions
 
@@ -93,6 +97,19 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-11 — P7.2 — Invalid-model warning on the input view
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (`refreshModelState()` on window show; state-aware banner click; permission-before-model priority)
+- Notes:
+    - **Only 1 of 3 allowed files changed** — the `input_view_model_warning` string and the `modelWarningView`/`modelWarningText` refs already existed (P4.2/P5.1), so `strings.xml` and `InputViewLayoutHolder` were untouched.
+    - **`refreshModelState()` runs on `onWindowShown` after `refreshPermissionState()`.** Early-returns unless mic permission is held (permission owns the banner — P7.3's one-warning rule); else runs the shared `ModelHelper.checkModel(this)` off-main (`withContext(Dispatchers.IO)`) → non-VALID: banner (`input_view_model_warning`) + mic disabled; VALID: banner cleared + mic enabled. Re-asserts the permission guard after the async check so a revoke during the check hands the banner back to permission handling.
+    - **Banner click is now state-aware** — removed the static `onCreateInputView` listener; the permission branch sets `launchPermissionActivity()`, the model branch sets `openSettings()`. One shared banner, permission before model.
+    - **Single source of truth (criterion 3):** same `ModelHelper.checkModel` the settings screen uses; no duplicated validity logic.
+    - **"Scroll/focus on the model picker" (criterion 1 literal) deferred (user-approved):** tap opens plain `openSettings()` — settings already shows its own model-warning banner pinned at the top. True scroll-to-preference needs `SettingsFragment`/`MainActivity` (outside P7.2's allowed files) → P7.4 (see Open issues).
+    - **Debugging detour:** first emulator test showed the no-model banner not appearing. Temporary diagnostic logs (added, then removed) proved the panel path is correct — `refreshModelState` runs, resolves `NOT_SELECTED`, reaches the show branch, and the banner renders. Root cause was a stale/incomplete first build; a clean rebuild works. A proposed child-view `Group`-toggle "fix" was **rejected** — the async ConstraintLayout `Group` GONE→VISIBLE renders fine (logs + visual confirm). Benign: `onWindowShown` fires twice per show (two idempotent banner-shows), same as `refreshPermissionState`.
+    - Verified (emulator, user): permission denied → permission banner; grant → no-model banner + mic disabled + tap opens settings; valid model → normal panel, mic enabled, no IME restart.
 
 ### 2026-07-11 — P7.1 — Language selector wiring
 - Outcome: done
