@@ -2,11 +2,12 @@
 
 ## Current state
 
-Phase P5 in progress — P5.1 done (RECORD_AUDIO permission flow via a transparent
-`PermissionActivity` trampoline; denied state shown on the input panel through the reused
-warning banner). P6.1 + P6.2 also done (whisper.cpp vendored + built; JNI bridge
-`WhisperBridge` loads the SAF model from a raw fd and exposes `transcribe(samples, language)`).
-Next ready: P5.2 (push-to-talk `AudioRecord` capture). Implement via JOB_IMPLEMENT_ITERATION.md.
+Phase P5 complete — mic permission (P5.1), push-to-talk `AudioRecord` capture via `RecorderHelper`
+(P5.2), and a 30 s cap with countdown (P5.3). Phases P1–P5 + P6.1–P6.2 done. `WhisperBridge`
+loads the SAF model from a raw fd and exposes `transcribe(samples, language)` but is **not yet
+wired to the mic** (the P6.2 smoke-test hook was removed in P5.2).
+Next ready: P6.3 (end-to-end transcription — log only), depends on P6.2 + P5.3, both done.
+Implement via JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -30,6 +31,9 @@ Next ready: P5.2 (push-to-talk `AudioRecord` capture). Implement via JOB_IMPLEME
 - **`androidx.preference` frozen at 1.2.1 (maintenance mode):** only critical fixes
   promised; if a future Android release breaks it, options are limited (hand-rolled
   Views settings, or Compose). Low risk for a static screen.
+- **Record FAB shows no pressed/ripple state:** the push-to-talk `OnTouchListener` consumes
+  DOWN/UP (returns `true`), so the FAB's own `onTouchEvent` never drives the visual. Cosmetic —
+  fold into the P7.4 styling pass.
 
 ## Decisions
 
@@ -75,6 +79,44 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-11 — Phase P5 complete
+- Outcome: done
+- Summary: mic permission + push-to-talk recording built — RECORD_AUDIO trampoline flow (P5.1),
+  `RecorderHelper` capturing 16 kHz mono float via `AudioRecord` behind a push-to-talk mic FAB
+  (P5.2), and a 30 s hard cap with live countdown (P5.3). Captured audio is logged, not yet
+  transcribed (P6.3).
+- Open issues carried forward: record FAB pressed/ripple state (→ P7.4); double-stop at the exact
+  cap+release coincidence (→ P7.3); plus existing items (physical-device handoff, Android-14
+  switch-back, input-view polish, model-name aging, SAF reboot persistence, AGP/compileSdk-37.1
+  warning, androidx.preference maintenance mode).
+
+### 2026-07-11 — P5.3 — 30-second cap with countdown
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/Keys.kt` (added `MAX_RECORDING_SECONDS = 30`)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (countdown coroutine + cap; cancel on release/leave)
+- Notes:
+    - **Cap enforced in the service, not `RecorderHelper`** (out of P5.3's allowed files): a `countdownJob` on `serviceScope` (Main) ticks `countdownText` 30→1 (one `delay(1000)` per second) and at the cap calls the **same `stopRecording()` path as a release**, so captured audio flows identically once P6.3 lands. `RecorderHelper` unchanged.
+    - **Countdown display = bare number** (user choice over an externalized "30 s" string — `strings.xml` out of P5.3 scope); resets to 30 each hold, hidden with the indicator on stop.
+    - **Cancel paths:** early release (`stopRecording`) and leaving the panel (`onFinishInputView`) both `cancelCountdown()`; the cap path clears `countdownJob` before stopping so its own cancel is a no-op (no self-cancel).
+    - **`InputViewLayoutHolder` untouched** — `countdownText` ref already existed from P4.2; only 2 of 3 allowed files changed.
+    - **Deferred edge (→ P7.3):** a release landing in the exact main-loop gap as the cap firing can run `stopRecording()` twice → one harmless extra `Captured 0 samples` log; no crash, nothing double-committed. Guard state left out by design.
+    - Verified (emulator): 30 s hold → auto-stop with ~480 000 samples; countdown ticks 30→1 and resets; early release cancels with no phantom ticks; leave-mid-hold releases cleanly; no crash.
+
+### 2026-07-11 — P5.2 — Push-to-talk audio capture
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/helpers/RecorderHelper.kt` (new; `AudioRecord` capture → `FloatArray`)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (mic FAB → push-to-talk touch listener; recording indicator; `onFinishInputView` cancel; removed P6.2 smoke-test hook)
+- Notes:
+    - **`RecorderHelper` is an `object`** (matches ModelHelper/WhisperBridge; one recording at a time). Captures 16 kHz mono PCM-16 via `AudioRecord`, source **`VOICE_RECOGNITION`** (ASR-appropriate — keeps AGC/noise-suppression off the signal, unlike `MIC`/`VOICE_COMMUNICATION`). Read loop on `Dispatchers.IO`; a `@Volatile` flag publishes the stop signal; the loop **owns the recorder lifecycle** (releases in a `finally` on stop/cancel/error). PCM shorts → float via ÷32768, concatenated once on stop (short-chunk list, no per-sample boxing).
+    - **API:** `start(): Boolean` (false if init fails — never crashes), `suspend fun stop(): FloatArray`, `cancel()` (discards; view teardown), `isRecording`.
+    - **Constants kept local to `RecorderHelper`**, not `Keys` (out of P5.2 scope; the 30 s cap constant lands there in P5.3).
+    - **P6.2 temporary smoke-test hook removed** (was slated for P6.3, but P5.2 rewires the same FAB). `WhisperBridge` reconnects in P6.3; the service now logs the captured sample count.
+    - **No build files touched** — coroutines were pulled forward in P6.2. `InputViewLayoutHolder` also untouched (the `recordingIndicator` ref already existed from P4.2), so only two of the four allowed files changed.
+    - Touch listener consumes DOWN/UP/CANCEL; `performClick()` on release for accessibility + lint; permission re-checked on DOWN (mid-session revoke not caught by `onWindowShown`).
+    - Verified (emulator): 5742 ms hold → 90 240 samples (~98 % of nominal 16 kHz, buffer-priming latency); indicator shows exactly while holding; leave-mid-hold releases cleanly; no crash.
 
 ### 2026-07-11 — P5.1 — RECORD_AUDIO permission flow with trampoline activity
 - Outcome: done

@@ -19,13 +19,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.y20k.voxscribe.helpers.RecorderHelper
 import org.y20k.voxscribe.ui.InputViewLayoutHolder
 
 
@@ -43,6 +47,9 @@ class VoiceInputService: InputMethodService () {
     /* Coroutine scope for service-lifetime background work */
     private val serviceScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /* Counts down the recording cap and stops at zero; cancelled on early release */
+    private var countdownJob: Job? = null
+
 
     /* Overrides onCreateInputView from InputMethodService */
     override fun onCreateInputView(): View {
@@ -54,21 +61,25 @@ class VoiceInputService: InputMethodService () {
         // permission. P7.2 adds the invalid-model case to this same banner and P7.3 arbitrates them
         // (one warning at a time, permission before model) — make this click state-aware then.
         layoutHolder.modelWarningView.setOnClickListener { launchPermissionActivity() }
-        layoutHolder.recordButton.setOnClickListener {
-            // the mic is disabled without the permission, but re-check at action time: a mid-session
-            // revoke while the panel stays shown is not caught by onWindowShown
-            if (!hasRecordAudioPermission()) {
-                launchPermissionActivity()
-                return@setOnClickListener
-            }
-            // TEMPORARY (P6.2 verification): tapping the mic button loads the model and
-            // transcribes two seconds of silence — replaced by the real push-to-talk wiring in P6.3
-            serviceScope.launch {
-                val loaded: Boolean = WhisperBridge.loadModel(this@VoiceInputService)
-                if (loaded) {
-                    val transcript: String? = WhisperBridge.transcribe(FloatArray(32_000), "en")
-                    Log.i(TAG, "Smoke test transcript: $transcript")
+        // push-to-talk: hold the mic to record, release to stop and hand the samples off
+        layoutHolder.recordButton.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    // the mic is disabled without the permission, but re-check at action time: a mid-session
+                    // revoke while the panel stays shown is not caught by onWindowShown
+                    if (hasRecordAudioPermission()) {
+                        startRecording()
+                    } else {
+                        launchPermissionActivity()
+                    }
+                    true
                 }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.performClick() // accompany the touch handling with the accessibility click
+                    stopRecording()
+                    true
+                }
+                else -> false
             }
         }
         return layoutHolder.rootView
@@ -81,6 +92,18 @@ class VoiceInputService: InputMethodService () {
         // re-evaluate on every show, so granting via the trampoline (or system settings) clears the
         // warning and re-enables the mic without restarting the IME
         refreshPermissionState()
+    }
+
+
+    /* Overrides onFinishInputView from InputMethodService */
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        // leaving the input view mid-hold: drop the capture and release the recorder
+        if (RecorderHelper.isRecording) {
+            cancelCountdown()
+            RecorderHelper.cancel()
+            showRecordingState(false)
+        }
     }
 
 
@@ -98,6 +121,55 @@ class VoiceInputService: InputMethodService () {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         startActivity(intent)
+    }
+
+
+    /* Starts push-to-talk capture, shows the recording indicator, and starts the cap countdown */
+    private fun startRecording() {
+        if (RecorderHelper.start()) {
+            showRecordingState(true)
+            startCountdown()
+        }
+    }
+
+
+    /* Stops capture, cancels the countdown, hides the indicator, and hands the samples off — transcription arrives in P6.3 */
+    private fun stopRecording() {
+        if (!RecorderHelper.isRecording) return
+        cancelCountdown()
+        showRecordingState(false)
+        serviceScope.launch {
+            val samples: FloatArray = RecorderHelper.stop()
+            Log.i(TAG, "Push-to-talk captured ${samples.size} samples.")
+        }
+    }
+
+
+    /* Ticks the remaining seconds on the panel and hard-stops at the cap, exactly like a release */
+    private fun startCountdown() {
+        countdownJob = serviceScope.launch {
+            for (remaining in Keys.MAX_RECORDING_SECONDS downTo 1) {
+                layoutHolder.countdownText.text = remaining.toString()
+                delay(1000L)
+            }
+            // cap reached — clear first so stopRecording's cancel is a no-op, then stop exactly like a release
+            countdownJob = null
+            stopRecording()
+        }
+    }
+
+
+    /* Cancels the running cap countdown (early release or leaving the input view) */
+    private fun cancelCountdown() {
+        countdownJob?.cancel()
+        countdownJob = null
+    }
+
+
+    /* Shows or hides the recording indicator on the panel */
+    private fun showRecordingState(recording: Boolean) {
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.recordingIndicator.visibility = if (recording) View.VISIBLE else View.GONE
     }
 
 

@@ -46,4 +46,8 @@ object Keys {
     // whisper.cpp GGML_FILE_MAGIC, stored little-endian on disk (first four bytes: 6c 6d 67 67)
     const val GGML_MODEL_MAGIC: Int = 0x67676d6c
 
+    // recording
+    // hard cap on push-to-talk length — whisper natively processes 30-second windows; longer input would need chunking
+    const val MAX_RECORDING_SECONDS: Int = 30
+
 }

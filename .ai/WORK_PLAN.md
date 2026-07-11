@@ -292,7 +292,7 @@ and layout space, nothing more.
         - Permission state is re-evaluated every time the input view is shown
           — no stale denied state after granting via system settings.
 
-- [ ] **P5.2 — Push-to-talk audio capture**
+- [x] **P5.2 — Push-to-talk audio capture**
     - Depends: P5.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/helpers/RecorderHelper.kt` (new)
@@ -308,7 +308,7 @@ and layout space, nothing more.
         - Captured sample count matches hold duration (log check: ~16 000
           samples per second held).
 
-- [ ] **P5.3 — 30-second cap with countdown**
+- [x] **P5.3 — 30-second cap with countdown**
     - Depends: P5.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
