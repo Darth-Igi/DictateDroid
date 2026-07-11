@@ -50,6 +50,10 @@ and layout space, nothing more.
 - **V2 accommodation only:** `TranscriptProcessor` pass-through between
   transcription and `commitText`, plus a reserved container in the input view
   and structural room in settings. No V2 features are planned or built.
+- **Post-V1 backend eval (backlog):** Mozilla released `transcribe.cpp`
+  (~July 2026) as a whisper.cpp alternative
+  (https://blog.mozilla.ai/announcing-transcribe-cpp/). Evaluate after V1 — if
+  it's faster or better maintained, consider switching. Not a V1 iteration.
 
 ### Iterations
 
@@ -375,7 +379,7 @@ and layout space, nothing more.
         (read/eof/close callbacks over the fd). Verified present in current
         whisper.cpp master.
     
-- [ ] **P6.3 — End-to-end transcription (log only)**
+- [x] **P6.3 — End-to-end transcription (log only)**
     - Depends: P6.2, P5.3
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
@@ -391,7 +395,7 @@ and layout space, nothing more.
         - Spoken test sentence on the emulator produces a recognizable
           transcript with the base or tiny model.
 
-- [ ] **P6.4 — Commit transcript through the TranscriptProcessor seam**
+- [x] **P6.4 — Commit transcript through the TranscriptProcessor seam**
     - Depends: P6.3
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/TranscriptProcessor.kt` (new)
@@ -406,7 +410,7 @@ and layout space, nothing more.
         - Round trip works in a third-party app's text field (not just the
           emulator's own apps).
 
-- [ ] **P6.5 — Model lifecycle: lazy load, reuse, reload on change**
+- [x] **P6.5 — Model lifecycle: lazy load, reuse, reload on change**
     - Depends: P6.4
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt`
@@ -484,3 +488,19 @@ and layout space, nothing more.
         - README documents setup: enable keyboard, pick model (with the P2.3
           download guidance), select voice input from the keyboard's mic
           button; License + status sections current.
+    - Notes (added 2026-07-11): branding already applied manually (escapepod
+      theme family: `AppTheme`, colors, theme overlays, `shape_input_view`) —
+      supersedes the "neutral stock Material" criterion above; this pass now
+      reconciles the branding rather than introducing styling. Also folded in:
+        - Neutralize the reused status-view names — `recording_indicator`
+          (Group), `busy_indicator`, `countdown_text` + holder vars +
+          `VoiceInputService` refs → `status_*`; they serve both the countdown
+          and the transcribing indicator.
+        - Fix the `recording_indicator` Group referencing `busy_indicator`
+          twice (should be `busy_indicator, countdown_text`); drop the now-unused
+          `LinearLayout` import in `InputViewLayoutHolder`.
+        - Control-on-surface contrast: keyboard/settings icon buttons render
+          white on `colorSurface` (low contrast) — adjust control/surface colors.
+      Allowed files gain:
+      `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt`,
+      `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`.

@@ -2,12 +2,14 @@
 
 ## Current state
 
-Phase P5 complete — mic permission (P5.1), push-to-talk `AudioRecord` capture via `RecorderHelper`
-(P5.2), and a 30 s cap with countdown (P5.3). Phases P1–P5 + P6.1–P6.2 done. `WhisperBridge`
-loads the SAF model from a raw fd and exposes `transcribe(samples, language)` but is **not yet
-wired to the mic** (the P6.2 smoke-test hook was removed in P5.2).
-Next ready: P6.3 (end-to-end transcription — log only), depends on P6.2 + P5.3, both done.
-Implement via JOB_IMPLEMENT_ITERATION.md.
+Phase P6 complete — the Whisper engine is wired end to end: releasing the mic loads the stored model
+(lazily, kept resident, reloaded only when the picked model changes, released on IME destroy — P6.5),
+transcribes off-main via `WhisperBridge`, routes the text through the pass-through `TranscriptProcessor`
+seam, and commits it at the cursor. Phases P1–P6 done. Whisper's `[BLANK_AUDIO]` silence marker is
+stripped in `WhisperBridge`.
+Next: Phase P7 (language modes & polish) — already planned (one-shot full plan), no re-planning needed.
+First ready iteration P7.1 (language selector wiring), depends on P6.4 (done). Implement via
+JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
 
@@ -34,6 +36,20 @@ Implement via JOB_IMPLEMENT_ITERATION.md.
 - **Record FAB shows no pressed/ripple state:** the push-to-talk `OnTouchListener` consumes
   DOWN/UP (returns `true`), so the FAB's own `onTouchEvent` never drives the visual. Cosmetic —
   fold into the P7.4 styling pass.
+- **Control-on-surface contrast:** keyboard/settings icon buttons render white
+  on `colorSurface` (low contrast) — adjust control/surface colors in P7.4.
+- **Reused status views need neutral names:** `recording_indicator` /
+  `busy_indicator` / `countdown_text` (+ holder vars + `VoiceInputService`
+  refs) now serve both countdown and transcribing → rename to `status_*` in
+  P7.4; while there, fix the Group's double `busy_indicator` reference and drop
+  the unused `LinearLayout` import (see WORK_PLAN P7.4 note).
+- **Settings model-file summary goes stale after the file is deleted:** once a
+  model in use is deleted, the settings warning banner correctly appears, but
+  the "Model file" preference summary still shows the old display name —
+  misleadingly suggests the file is still there. Refresh the summary to reflect
+  the invalid state on settings re-entry. Polish → P7.4 (touches
+  `SettingsFragment.kt`, not in P7.4's allowed files yet — add it there, or a
+  small dedicated fix).
 
 ## Decisions
 
@@ -79,6 +95,55 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-11 — Phase P6 complete
+- Outcome: done
+- Summary: Whisper engine wired end to end — native whisper.cpp build (P6.1), JNI bridge + SAF-fd
+  model load (P6.2), off-main transcription logged (P6.3), commit through the `TranscriptProcessor`
+  seam (P6.4), and model lifecycle: lazy load / reuse / reload-on-change / release (P6.5). Speaking
+  into a focused field now commits an on-device transcript.
+- Open issues carried forward: all existing Open-issues items stand; P6 added three targeting P7.4
+  (control-on-surface contrast, neutral status-view naming, stale settings model-file summary).
+  Nothing blocks P7.
+
+### 2026-07-11 — P6.5 — Model lifecycle: lazy load, reuse, reload on change
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` (`loadModel` → `ensureModelLoaded`: lazy/reuse/reload; `loadedModelUri` token; `engineScope` + `releaseAsync`; shared `releaseContext`)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (call site → `ensureModelLoaded`; `onDestroy` → `releaseAsync`)
+- Notes:
+    - **`loadModel` → `ensureModelLoaded`** (renamed — no longer unconditionally loads). Keys off a stored-URI token (`PreferencesHelper.loadModelUri()`): resident context + unchanged URI → reuse (skip the seconds-long native load); no context or changed URI → release + load fresh; empty URI / unopenable fd / failed init → false. All on `whisperDispatcher`.
+    - **Teardown via `releaseAsync()`** on an engine-lifetime `CoroutineScope(SupervisorJob + whisperDispatcher)` — the service's `serviceScope` is cancelled in `onDestroy`, so the release rides its own scope and queues after any in-flight `nativeTranscribe`, never freeing a context mid-inference. Private `releaseContext()` shared by the reload path and `release()`.
+    - **Reuse over re-validation (deliberate):** a resident model whose file is deleted behind our back keeps transcribing from memory — reuse is correct; the hot path does not re-check the file (that would defeat the reuse criterion). Graceful failure only triggers when a load is actually attempted (first use / reload).
+    - **Invalid-model UX stays P7.2:** here a false from `ensureModelLoaded` just skips quietly (no commit, no crash); the panel warning + mic disable land in P7.2.
+    - Verified (emulator, user): utterance 1 loads, utterance 2 reuses (log timing differs); picking a different model reloads; IME teardown logs "Model released."; deleting a not-yet-loaded / to-be-reloaded model fails gracefully, no crash. Found during test: settings model-file summary goes stale after deletion (→ new open issue, P7.4).
+
+### 2026-07-11 — P6.4 — Commit transcript through the TranscriptProcessor seam
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/TranscriptProcessor.kt` (new; pass-through V2 seam)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (`commitTranscript` → process + `commitText`)
+    - `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` (strip `[BLANK_AUDIO]` — retry fix, scope expansion)
+- Notes:
+    - **`TranscriptProcessor` = `object`, `process(transcript) = transcript`** (pass-through), commented as the single V2 post-processing seam (punctuation/formatting/translation go here, nowhere else). Matches the `object` convention of the other helpers.
+    - **Commit path:** `transcribe()` → `commitTranscript()` runs the text through `TranscriptProcessor.process(...)` then `currentInputConnection?.commitText(text, 1)` (insert at cursor). Empty result commits nothing (early return); null `currentInputConnection` (field gone mid-transcription) also commits nothing. Runs on Main (back on `serviceScope` after the bridge suspend resumes) — where `commitText` must run.
+    - **Blank-audio fix (one retry, applied):** whisper emits the literal `[BLANK_AUDIO]` for silence/non-speech — non-empty, so it was being committed (criterion-2 fail). Fixed in `WhisperBridge` (scope expansion, user-approved) next to the existing leading-space trim: `.replace("[BLANK_AUDIO]", "").trim()`. Exact marker + strip-then-trim verified against whisper.cpp's own `examples/python/whisper_processor.py`. Single source of truth — every caller now gets clean output; a silence clip yields `""` and the empty-guard drops it.
+    - **P7.3 forward:** the "nothing recognized" user feedback for the now-empty silence case still belongs to P7.3 — P6.4 just stays silent.
+    - Verified (emulator, user): sentence commits at the cursor (1); silence commits nothing, no `[BLANK_AUDIO]` (2, after the fix); round trip works in a third-party field (3).
+
+### 2026-07-11 — P6.3 — End-to-end transcription (log only)
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/values/strings.xml` (added `input_view_transcribing`)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (release → transcribe off-main + log transcript; `showBusyState`)
+- Notes:
+    - **Only 2 of 4 allowed files changed.** `WhisperBridge`'s API was already complete (P6.2); `InputViewLayoutHolder` untouched — reused the existing `recordButton` / `recordingIndicator` / `countdownText` refs, no layout change.
+    - **Busy indicator (user choice — spinner + FAB word):** the recording-indicator slot sits in the cramped gap between the settings gear and the centred FAB — fine for a 2-digit countdown, too tight for a word. So the P5 spinner is reused in that slot with its countdown text blanked, and "Transcribing…" rides the `ExtendedFloatingActionButton` (relabelled + disabled), restored to "Hold to talk" after. No `input_view.xml` edit — layout is P7.4 + the user's uncommitted hand-tuning.
+    - **Language = `null` (auto-detect)** — the favourite-language selector is P7.1. **Model load = fresh on every utterance** (`loadModel` replaces any prior model); lazy-load/reuse/reload is P6.5, no lifecycle logic added here.
+    - **Empty-capture guard:** `samples.isNotEmpty()` skips the model load + inference on the P7.3 double-stop phantom (0 samples).
+    - **Off-main + responsive:** `loadModel`/`transcribe` run on `WhisperBridge`'s single-thread IO dispatcher; busy state toggled in a `finally`. Transcript is logged only — field commit is P6.4.
+    - **Deferred edges (→ P7.3):** `showBusyState(false)` re-enables the mic unconditionally (`refreshPermissionState` is the real authority on next window show — fine while permission is held); leaving the panel mid-transcription lets the coroutine finish and log against a detached view (harmless).
+    - Verified (emulator, user): all three acceptance criteria met — transcript in logcat, busy state shows/clears, spoken sentence yields a recognizable transcript; nothing committed to the field.
 
 ### 2026-07-11 — Phase P5 complete
 - Outcome: done
