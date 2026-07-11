@@ -427,7 +427,7 @@ and layout space, nothing more.
 
 #### Phase P7 — Language modes & polish
 
-- [ ] **P7.1 — Language selector wiring**
+- [x] **P7.1 — Language selector wiring**
     - Depends: P6.4
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`

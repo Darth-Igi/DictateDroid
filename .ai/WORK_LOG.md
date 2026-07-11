@@ -2,13 +2,11 @@
 
 ## Current state
 
-Phase P6 complete — the Whisper engine is wired end to end: releasing the mic loads the stored model
-(lazily, kept resident, reloaded only when the picked model changes, released on IME destroy — P6.5),
-transcribes off-main via `WhisperBridge`, routes the text through the pass-through `TranscriptProcessor`
-seam, and commits it at the cursor. Phases P1–P6 done. Whisper's `[BLANK_AUDIO]` silence marker is
-stripped in `WhisperBridge`.
-Next: Phase P7 (language modes & polish) — already planned (one-shot full plan), no re-planning needed.
-First ready iteration P7.1 (language selector wiring), depends on P6.4 (done). Implement via
+Phase P7 (language modes & polish) underway — P7.1 done: the on-panel language selector is wired
+(favourite mode toggles between the two favourites and passes the ISO code to `WhisperBridge`;
+auto-detect mode hides the selector and transcribes with auto). Committed transcripts now get a trailing
+space so consecutive dictations don't run together. Phases P1–P6 done, plus P7.1.
+Next: P7.2 (invalid-model warning on the input view), depends on P6.5 (done). Implement via
 JOB_IMPLEMENT_ITERATION.md.
 
 ## Open issues
@@ -95,6 +93,18 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-11 — P7.1 — Language selector wiring
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (switcher config + checked-listener; `activeLanguageCode` state; `configureLanguageSwitcher()` on window show; `resolveTranscriptionLanguage()`; trailing space on commit)
+- Notes:
+    - **Only 1 of 3 allowed files changed.** Switcher views + prefs accessors already existed (P4.2 layout, P2.2 prefs), so `InputViewLayoutHolder` and `PreferencesHelper` were untouched.
+    - **Active-choice persistence = in-memory service field (`activeLanguageCode`), not a pref (deliberate).** The `InputMethodService` outlives the input view, so the choice survives IME show/hide per the criterion. Surviving a full IME teardown/reboot would need a new `Keys` pref key (out of P7.1's allowed files) — deferred unless wanted.
+    - **`configureLanguageSwitcher()` runs on `onWindowShown`** (next to `refreshPermissionState`): re-reads mode + favourites each show so a settings change is reflected, without resetting a still-valid active choice. Auto mode → selector `GONE`; favourite mode → buttons relabelled with uppercased ISO codes, selector shown, active choice re-checked (falls back to favourite one when unset / no longer offered).
+    - **Language flows to `WhisperBridge.transcribe` via `resolveTranscriptionLanguage()`:** null (auto → whisper auto-detect) else the active ISO code. Replaces the P6.3 hardcoded null.
+    - **Trailing space on commit (user-reported during test):** consecutive dictations ran together; `commitTranscript` now commits `"$text "`. Trailing not leading (no stray leading space in an empty field); non-empty only (silence still commits nothing); no double space (WhisperBridge already trims). Kept out of `TranscriptProcessor` so that seam stays a clean V1 pass-through. Edge (→ P7.3): the space is always appended regardless of cursor position / surrounding text.
+    - Verified (emulator, user): favourite mode shows both ISO codes and toggles the active one; choice persists across show/hide; auto mode hides the selector; `de`→German, `en`→English, auto handles both; two consecutive sentences separated by a single space.
 
 ### 2026-07-11 — Phase P6 complete
 - Outcome: done

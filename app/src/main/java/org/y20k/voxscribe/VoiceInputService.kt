@@ -29,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.y20k.voxscribe.helpers.PreferencesHelper
 import org.y20k.voxscribe.helpers.RecorderHelper
 import org.y20k.voxscribe.ui.InputViewLayoutHolder
 
@@ -50,6 +51,13 @@ class VoiceInputService: InputMethodService () {
     /* Counts down the recording cap and stops at zero; cancelled on early release */
     private var countdownJob: Job? = null
 
+    /* Favourite-language selection state (favourite-languages mode) */
+    private var favouriteLanguageOne: String = Keys.DEFAULT_LANGUAGE_ONE
+    private var favouriteLanguageTwo: String = Keys.DEFAULT_LANGUAGE_TWO
+
+    /* Active favourite (ISO code) chosen on the panel; held in the service so it survives IME show/hide */
+    private var activeLanguageCode: String? = null
+
 
     /* Overrides onCreateInputView from InputMethodService */
     override fun onCreateInputView(): View {
@@ -61,6 +69,16 @@ class VoiceInputService: InputMethodService () {
         // permission. P7.2 adds the invalid-model case to this same banner and P7.3 arbitrates them
         // (one warning at a time, permission before model) — make this click state-aware then.
         layoutHolder.modelWarningView.setOnClickListener { launchPermissionActivity() }
+        // favourite-languages mode: tapping a language button makes it the active transcription language
+        layoutHolder.languageSwitcher.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                activeLanguageCode = when (checkedId) {
+                    layoutHolder.languageButtonOne.id -> favouriteLanguageOne
+                    layoutHolder.languageButtonTwo.id -> favouriteLanguageTwo
+                    else -> activeLanguageCode
+                }
+            }
+        }
         // push-to-talk: hold the mic to record, release to stop and hand the samples off
         layoutHolder.recordButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
@@ -92,6 +110,8 @@ class VoiceInputService: InputMethodService () {
         // re-evaluate on every show, so granting via the trampoline (or system settings) clears the
         // warning and re-enables the mic without restarting the IME
         refreshPermissionState()
+        // re-read the language mode/favourites (settings may have changed) and reflect them on the panel
+        configureLanguageSwitcher()
     }
 
 
@@ -158,8 +178,8 @@ class VoiceInputService: InputMethodService () {
             // loads lazily on first use, reuses the resident model, reloads if the picked model changed;
             // false means no usable model (none selected / unreadable) — skip quietly, the panel warning is P7.2
             if (WhisperBridge.ensureModelLoaded(this)) {
-                // null language enables whisper's auto-detection; the favourite-language selector is wired in P7.1
-                val transcript: String? = WhisperBridge.transcribe(samples, null)
+                // null (auto mode) enables whisper's auto-detection; otherwise the active favourite ISO code
+                val transcript: String? = WhisperBridge.transcribe(samples, resolveTranscriptionLanguage())
                 if (transcript != null) {
                     Log.i(TAG, "Transcript: $transcript")
                     commitTranscript(transcript)
@@ -171,13 +191,21 @@ class VoiceInputService: InputMethodService () {
     }
 
 
+    /* Resolves the transcription language: null (auto-detect) in auto mode, else the active favourite ISO code */
+    private fun resolveTranscriptionLanguage(): String? {
+        if (PreferencesHelper.loadAutoDetectLanguage()) return null
+        return activeLanguageCode ?: PreferencesHelper.loadLanguageOne()
+    }
+
+
     /* Runs the transcript through the V2 processor seam and commits it into the focused field at the cursor */
     private fun commitTranscript(transcript: String) {
         val text: String = TranscriptProcessor.process(transcript)
         // empty result commits nothing; the "nothing recognized" feedback for this case arrives in P7.3
         if (text.isEmpty()) return
         // currentInputConnection is null when the field is gone (e.g. the user left mid-transcription) — commits nothing
-        currentInputConnection?.commitText(text, 1)
+        // append a trailing space so consecutive dictations don't run together
+        currentInputConnection?.commitText("$text ", 1)
     }
 
 
@@ -220,6 +248,31 @@ class VoiceInputService: InputMethodService () {
          } else {
             layoutHolder.recordingIndicator.visibility = View.INVISIBLE
             layoutHolder.countdownText.text = ""
+        }
+    }
+
+
+    /* Reflects the language mode on the panel: hides the selector in auto mode, otherwise labels the two
+       favourite-language buttons and keeps the active choice checked across IME show/hide */
+    private fun configureLanguageSwitcher() {
+        if (!::layoutHolder.isInitialized) return
+        // auto-detect mode: no per-utterance choice — hide the selector; transcribe resolves to auto
+        if (PreferencesHelper.loadAutoDetectLanguage()) {
+            layoutHolder.languageSwitcher.visibility = View.GONE
+            return
+        }
+        // settings may have changed the favourites since the last show — relabel from the current prefs
+        favouriteLanguageOne = PreferencesHelper.loadLanguageOne()
+        favouriteLanguageTwo = PreferencesHelper.loadLanguageTwo()
+        layoutHolder.languageButtonOne.text = favouriteLanguageOne.uppercase()
+        layoutHolder.languageButtonTwo.text = favouriteLanguageTwo.uppercase()
+        layoutHolder.languageSwitcher.visibility = View.VISIBLE
+        // keep the active choice across show/hide; fall back to the first favourite when unset or no longer offered
+        if (activeLanguageCode == favouriteLanguageTwo) {
+            layoutHolder.languageSwitcher.check(layoutHolder.languageButtonTwo.id)
+        } else {
+            activeLanguageCode = favouriteLanguageOne
+            layoutHolder.languageSwitcher.check(layoutHolder.languageButtonOne.id)
         }
     }
 
