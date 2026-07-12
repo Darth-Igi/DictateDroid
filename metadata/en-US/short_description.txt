@@ -1,0 +1,1 @@
+Voxscribe is an offline voice keyboard that transcribes speech on-device.
