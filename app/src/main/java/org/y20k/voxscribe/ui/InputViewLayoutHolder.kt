@@ -64,6 +64,10 @@ class InputViewLayoutHolder(context: Context) {
         noSpeechText = rootView.findViewById(R.id.no_speech_text)
         modelWarningView = rootView.findViewById(R.id.model_warning_view)
         modelWarningText = rootView.findViewById(R.id.model_warning_text)
+        // low on the screen the Extended-FAB's default elevation animator projects an oversized drop
+        // shadow — clear it and keep the elevation flat (any lift also leaves a grey fill when disabled)
+        recordButton.stateListAnimator = null
+        recordButton.elevation = 0f
     }
 
 }
