@@ -24,7 +24,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,6 +92,13 @@ class VoiceInputService: InputMethodService () {
         // a recreation mid-hold (e.g. rotation) orphans the capture from its old view — abandon it so the fresh panel is clean
         abandonRecording()
         layoutHolder = InputViewLayoutHolder(this)
+        // the panel draws edge-to-edge under the navigation bar; pad the content up out of the bars
+        // (the background still flows underneath) so the controls are not obscured
+        ViewCompat.setOnApplyWindowInsetsListener(layoutHolder.rootView) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
         inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchToPreviousInputMethod() }
