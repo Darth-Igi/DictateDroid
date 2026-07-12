@@ -238,6 +238,24 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         setupCategory.addPreference(switchKeyboard)
 
+        // microphone permission: opens this app's system settings page (App info → Permissions) so the user
+        // can grant RECORD_AUDIO — the same target the input-panel trampoline uses on a permanent denial
+        val microphonePermission = Preference(context).apply {
+            title = getString(R.string.pref_microphone_permission_title)
+            summary = getString(R.string.pref_microphone_permission_summary)
+            setIcon(R.drawable.ic_mic_24)
+            isPersistent = false
+            setOnPreferenceClickListener {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", requireContext().packageName, null)
+                )
+                runCatching { startActivity(intent) }
+                true
+            }
+        }
+        setupCategory.addPreference(microphonePermission)
+
         // category: about
         val aboutCategory = PreferenceCategory(context).apply {
             title = getString(R.string.pref_about_category_title)
@@ -311,6 +329,12 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         warningBanner?.visibility = if (message != null) View.VISIBLE else View.GONE
         if (message != null) warningText?.setText(message)
+        // keep the model-file summary honest on re-entry: a stored-but-unusable model (e.g. its file was deleted) must not keep showing its name
+        when (state) {
+            ModelHelper.ModelState.UNREADABLE, ModelHelper.ModelState.INVALID_FORMAT ->
+                modelFilePreference.summary = getString(R.string.pref_model_file_summary_invalid)
+            else -> updateModelSummary()
+        }
     }
 
     /* Shows a dialog with Whisper model download guidance */

@@ -25,6 +25,11 @@ committed to the focused text field. The only regular UI is a settings screen
 - **IME:** `VoiceInputService` (`InputMethodService`) with a custom input view
   ("control panel"); registered via `res/xml/method.xml` with one
   `mode="voice"` subtype so keyboard mic buttons can hand off to it.
+- **Theming:** light / dark / follow-system + optional Material You dynamic
+  colors via `AppThemeHelper`. `AppCompatDelegate` / `DynamicColors` reach only
+  Activities, so the IME panel (a non-Activity window) is inflated through a
+  config-wrapped, dynamic-color-aware context (`createInputViewContext`), and the
+  IME window's navigation-bar icon tint is set to match the panel.
 - **Native layer:** whisper.cpp vendored as git submodule
   (`external/whisper.cpp`), built by CMake (`app/src/main/cpp/CMakeLists.txt`)
   for `arm64-v8a` + `x86_64`; thin custom JNI bridge (`whisper_jni.cpp` ↔
@@ -39,7 +44,8 @@ committed to the focused text field. The only regular UI is a settings screen
     `Keys` (constants).
   - `ui/` — `InputViewLayoutHolder` (inflates + wires the input view).
   - `helpers/` — `PreferencesHelper`, `ModelHelper` (single source of truth for
-    model validity), `RecorderHelper` (AudioRecord push-to-talk capture).
+    model validity), `RecorderHelper` (AudioRecord push-to-talk capture),
+    `AppThemeHelper` (theme selection, dynamic colors, IME-themed context).
 - **DI:** none — manual construction.
 - **Async:** Kotlin coroutines.
 - **Persistence:** `SharedPreferences` via `PreferencesHelper`. No database.
@@ -65,7 +71,7 @@ committed to the focused text field. The only regular UI is a settings screen
 | `app/src/main/java/org/y20k/voxscribe/Keys.kt` | Constants and preference keys |
 | `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow |
 | `app/src/main/java/org/y20k/voxscribe/MainActivity.kt` | Launcher/entry activity — hosts the settings fragment under a toolbar |
-| `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action |
+| `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action, theme + dynamic-colors, setup actions, about |
 | `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` | Transparent trampoline for `RECORD_AUDIO` request from the IME |
 | `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` | Kotlin side of the JNI bridge — init/transcribe/release |
 | `app/src/main/java/org/y20k/voxscribe/TranscriptProcessor.kt` | Pass-through post-processing seam (V2 hook) |
@@ -73,6 +79,7 @@ committed to the focused text field. The only regular UI is a settings screen
 | `app/src/main/java/org/y20k/voxscribe/helpers/PreferencesHelper.kt` | `SharedPreferences` wrapper |
 | `app/src/main/java/org/y20k/voxscribe/helpers/ModelHelper.kt` | Model URI validity (readable + GGML magic) |
 | `app/src/main/java/org/y20k/voxscribe/helpers/RecorderHelper.kt` | `AudioRecord` capture, 16 kHz mono float |
+| `app/src/main/java/org/y20k/voxscribe/helpers/AppThemeHelper.kt` | Theme selection + dynamic colors; themed context for the IME panel |
 | `app/src/main/res/xml/method.xml` | IME declaration — voice subtype |
 | `app/src/main/res/layout/input_view.xml` | Control panel layout (mic dominant, reserved V2 container) |
 | `app/src/main/res/layout/activity_main.xml` | Settings screen shell — toolbar + settings-fragment container |

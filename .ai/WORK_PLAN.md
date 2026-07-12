@@ -1,6 +1,8 @@
 # WORK_PLAN — Voxscribe
 
-## F: build Voxscribe V1 — offline voice-input IME
+## Archive
+
+## ✅ F: build Voxscribe V1 — offline voice-input IME (closed 2026-07-12)
 
 Greenfield build of Voxscribe: an input method editor that records speech
 push-to-talk, transcribes it on-device with a user-supplied Whisper model via
@@ -475,7 +477,7 @@ and layout space, nothing more.
           consistent (never two overlapping warnings; mic disabled state always
           matches).
 
-- [ ] **P7.4 — Styling pass and README update**
+- [x] **P7.4 — Styling pass and README update**
     - Depends: P7.3
     - Allowed files:
         - `app/src/main/res/values/themes.xml` + `app/src/main/res/values-night/themes.xml`

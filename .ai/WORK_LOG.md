@@ -2,19 +2,10 @@
 
 ## Current state
 
-Phase P7 (language modes & polish) underway — P7.1, P7.2, P7.3 done. P7.3 (edge-state sweep): the panel now
-gives centered "Nothing recognized" feedback on an empty/whitespace transcript, holds no stuck recording/busy
-state across rotation & field-switch (abandon-on-leave + cancellable transcription), and routes the mic's
-enabled state through one gate (permission && model usable && !transcribing). Folded in during the sweep: the
-warning banner is tappable again (listener moved off the zero-size Group), a native crash on a
-magic-valid/tensor-less model is guarded (try/catch in `whisper_jni.cpp`), and `PermissionActivity` no longer
-foregrounds the app's task (`taskAffinity=""`). Phases P1–P6 done, plus P7.1–P7.3.
-Next: P7.4 (styling pass + README) — the last iteration; completes phase P7 and task F. Implement via
-JOB_IMPLEMENT_ITERATION.md.
-
-Off-plan (2026-07-12): app theme selection + Material You dynamic colors + About section shipped and wired
-into the IME panel (commit `433e4c7`) — see History. P7.4 styling must reconcile with theming and now also
-the folded-in banner (full-width tap target still to do).
+_Task F (Voxscribe V1) complete_ — all phases P1–P7 done (last: P7.4, styling pass + README + Plain Voice
+cleanup, 2026-07-12). No active coding task. Remaining before release are manual checks only (see Open
+issues): physical-device mic-button handoff (GrapheneOS/OpenBoard), SAF-grant reboot persistence, and a
+re-check of the model download names/hosts.
 
 ## Open issues
 
@@ -38,41 +29,18 @@ the folded-in banner (full-width tap target still to do).
 - **`androidx.preference` frozen at 1.2.1 (maintenance mode):** only critical fixes
   promised; if a future Android release breaks it, options are limited (hand-rolled
   Views settings, or Compose). Low risk for a static screen.
-- **Record FAB shows no pressed/ripple state:** the push-to-talk `OnTouchListener` consumes
-  DOWN/UP (returns `true`), so the FAB's own `onTouchEvent` never drives the visual. Cosmetic —
-  fold into the P7.4 styling pass.
-- **Control-on-surface contrast:** keyboard/settings icon buttons render white
-  on `colorSurface` (low contrast) — adjust control/surface colors in P7.4.
-- **Reused status views need neutral names:** `recording_indicator` /
-  `busy_indicator` / `countdown_text` (+ holder vars + `VoiceInputService`
-  refs) now serve both countdown and transcribing → rename to `status_*` in
-  P7.4; while there, fix the Group's double `busy_indicator` reference and drop
-  the unused `LinearLayout` import (see WORK_PLAN P7.4 note).
-- **Settings model-file summary goes stale after the file is deleted:** once a
-  model in use is deleted, the settings warning banner correctly appears, but
-  the "Model file" preference summary still shows the old display name —
-  misleadingly suggests the file is still there. Refresh the summary to reflect
-  the invalid state on settings re-entry. Polish → P7.4 (touches
-  `SettingsFragment.kt`, not in P7.4's allowed files yet — add it there, or a
-  small dedicated fix).
-- **Panel model-warning tap — scroll-to-preference still deferred:** P7.3 restored the
-  banner tap (listener moved off the zero-size Group) and it opens `openSettings()`; the
-  "scrolled/focused on the model picker" part still needs `SettingsFragment`/`MainActivity`
-  → P7.4. Settings already shows its own top banner, so the user still lands on the problem.
-- **Theming reconciliation (P7.4):** the input panel now honors theme selection +
-  dynamic colors via `AppThemeHelper.createInputViewContext`; the styling pass must
-  build on this, not re-introduce static brand colors (off-plan work, commit `433e4c7`).
 - **Empty "test" model loads then returns null silently (P7.3 crash guard):** after the
   `whisper_full` try/catch, a magic-valid but tensor-less model (whisper's "empty model
   for testing" path) loads OK and returns null on every utterance — no crash, but also no
   feedback (null ≠ the empty-transcript hint). Proper reject-at-load is fragile (whisper
   doesn't expose "no tensors") → consider a warning on repeated null, or leave as-is.
-- **Input-view warning banner tap target is icon+text only (P7.3):** the listener now sits
-  on the real icon + text views (not the zero-size Group), but the gaps between them aren't
-  tappable → make the banner a full-width clickable container in P7.4.
 
 ## Decisions
 
+- 2026-07-12 — **Panel model-warning tap stays `openSettings()` — no scroll-to-preference (Won't fix).**
+  The settings screen already shows its own pinned model-warning banner, so the user lands on the problem
+  regardless of scroll position; a true scroll/focus-to-preference isn't worth the extra
+  `SettingsFragment`/`MainActivity` wiring. Closes the long-deferred P7.2/P7.3 item.
 - 2026-07-10 — **ABI splits, no versionCode offset; F-Droid builds universal.**
   `splits.abi` (arm64-v8a + x86_64), `isUniversalApk = false` → two per-ABI APKs for
   direct releases. F-Droid overrides splits via an fdroiddata `prebuild` sed to build a
@@ -115,6 +83,54 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-12 — Task "Voxscribe V1" (F) closed
+- Outcome: done
+- Summary: offline voice-input IME complete end to end — settings screen; SAF model selection + shared
+  validity check; IME shell + keyboard mic-button handoff; RECORD_AUDIO trampoline + push-to-talk capture;
+  vendored whisper.cpp via JNI with on-device transcription committed through the `TranscriptProcessor` seam;
+  favourite-languages / auto-detect modes; and the P7 polish (theming, full-width warning banner, IME nav-bar
+  tint, record-FAB feedback, README).
+- Residual issues: manual pre-release checks only (physical-device handoff, SAF-grant reboot persistence,
+  model name/host re-check); plus latent Open-issues notes (empty-test-model null-silent, AGP/compileSdk-37.1
+  warning, androidx.preference maintenance mode).
+
+### 2026-07-12 — Phase P7 complete
+- Outcome: done
+- Summary: language modes & polish — P7.1 language selector wiring, P7.2 invalid-model warning on the panel,
+  P7.3 edge-state sweep, P7.4 styling pass + README. Off-plan theming (theme selection + dynamic colors +
+  About, commit `433e4c7`) reconciled here.
+- Open issues carried forward: input-view margin hand-tuning (author, in Android Studio); the manual
+  pre-release checks above.
+
+### 2026-07-12 — P7.4 — Styling pass and README update
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/layout/input_view.xml` (status_* rename + Group double-ref fix; full-width tappable warning banner replacing the zero-size Group)
+    - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt` (status_* vars; `modelWarningView` → `LinearLayout`; dropped unused `modelWarningIcon` + imports)
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (status_* refs; single-listener banner click; record-FAB pressed/ripple; `applyNavigationBarAppearance()` for the IME nav-bar icon tint)
+    - `app/src/main/java/org/y20k/voxscribe/helpers/AppThemeHelper.kt` (extracted `resolveNightMode`, reused by the nav-bar tint)
+    - `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` (new Setup "Microphone permission" preference; honest model-file summary on unreadable/invalid)
+    - `app/src/main/res/values/strings.xml` (microphone-permission strings; `pref_model_file_summary_invalid`; Plain Voice em-dash cleanup)
+    - `README.md` (full setup/features/privacy rewrite; no-INTERNET note; Plain Voice pass)
+    - `.ai/PROJECT_BRIEF.md` (AppThemeHelper + Theming section + widened SettingsFragment role)
+- Notes:
+    - **Scope grew (user-approved) beyond the plan's allowed files.** Added a Setup **Microphone permission**
+      preference → App info › Permissions via `ACTION_APPLICATION_DETAILS_SETTINGS` (matches `PermissionActivity`).
+      Fixed **white IME nav-bar icons on the light theme**: the system-drawn dismiss chevron + IME-switcher globe
+      followed the IME window's default (light) nav-bar appearance → invisible on the light panel; now
+      `WindowCompat…isAppearanceLightNavigationBars` is set from `AppThemeHelper.resolveNightMode` on every
+      `onWindowShown`.
+    - **Control-on-surface contrast (old open issue) = resolved by the 2026-07-12 theming port**, not a real
+      defect: icons resolve to `colorOnSurfaceVariant` on `colorSurface`, good contrast in both modes. The
+      genuine white-icon problem was the IME nav icons (above).
+    - **Scroll-to-preference on the panel banner = Won't fix** (user decision; see Decisions).
+    - **Plain Voice pass** (expert) over README + strings: removed the em-dash flood + bold pseudo-header steps;
+      **Title-Case settings titles kept** per the author's house style (reverted the sentence-case suggestion for
+      `App Theme` / `Dynamic Colors` / `App Version`).
+    - Verified (emulator, user): builds clean; status rename intact; banner full-width tappable; nav icons
+      contrast in light theme; record-FAB ripple; mic-permission pref opens App info; stale model summary now
+      honest; README/strings read cleanly.
 
 ### 2026-07-12 — P7.3 — Edge-state sweep
 - Outcome: done

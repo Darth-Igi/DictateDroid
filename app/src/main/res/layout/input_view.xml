@@ -38,31 +38,41 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@+id/language_switcher" />
 
-    <!-- model warning row (shown by P7.2 when no usable model is selected) -->
-    <ImageView
-        android:id="@+id/model_warning_icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginTop="8dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_warning_24"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/model_warning_text"
-        app:layout_constraintHorizontal_chainStyle="packed"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- language switcher (favourite-languages mode, wired in P7.1): single-select connected group -->
-    <TextView
-        android:id="@+id/model_warning_text"
-        android:layout_width="wrap_content"
-        android:layout_height="19dp"
-        android:layout_marginStart="4dp"
-        android:text="@string/input_view_model_warning"
-        android:textColor="?attr/colorOnSurface"
-        app:layout_constraintStart_toEndOf="@id/model_warning_icon"
+    <!-- model / permission warning banner (P7.2/P7.3): full-width tappable row at the top of the panel;
+         the tap action is set per state (permission vs. model) in VoiceInputService -->
+    <LinearLayout
+        android:id="@+id/model_warning_view"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/model_warning_icon"
-        app:layout_constraintBottom_toBottomOf="@id/model_warning_icon" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:visibility="gone">
+
+        <ImageView
+            android:id="@+id/model_warning_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_warning_24" />
+
+        <TextView
+            android:id="@+id/model_warning_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/input_view_model_warning"
+            android:textColor="?attr/colorOnSurface" />
+
+    </LinearLayout>
 
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/language_switcher"
@@ -73,7 +83,7 @@
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/model_warning_text"
+        app:layout_constraintTop_toBottomOf="@id/model_warning_view"
         app:selectionRequired="true"
         app:singleSelection="true"
         tools:visibility="visible">
@@ -111,12 +121,12 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/keyboard_button"
         app:layout_constraintStart_toEndOf="@+id/settings_button"
-        app:layout_constraintTop_toBottomOf="@+id/busy_indicator" />
+        app:layout_constraintTop_toBottomOf="@+id/status_spinner" />
 
-    <!-- recording indicator + countdown (shown while recording, P5): centered below the mic -->
+    <!-- status band (spinner + text): countdown while recording (P5), "Transcribing…" while busy (P6.3) — centered below the mic -->
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
-        android:id="@+id/busy_indicator"
+        android:id="@+id/status_spinner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -128,18 +138,18 @@
         app:trackThickness="2dp" />
 
     <TextView
-        android:id="@+id/countdown_text"
+        android:id="@+id/status_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurface"
-        app:layout_constraintBottom_toBottomOf="@+id/busy_indicator"
+        app:layout_constraintBottom_toBottomOf="@+id/status_spinner"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.0"
-        app:layout_constraintStart_toEndOf="@+id/busy_indicator"
-        app:layout_constraintTop_toTopOf="@+id/busy_indicator"
+        app:layout_constraintStart_toEndOf="@+id/status_spinner"
+        app:layout_constraintTop_toTopOf="@+id/status_spinner"
         tools:text="30" />
 
     <!-- transient "nothing recognized" hint (P7.3): centered in the countdown band, shown briefly after an empty transcript -->
@@ -152,10 +162,10 @@
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurface"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@+id/busy_indicator"
+        app:layout_constraintBottom_toBottomOf="@+id/status_spinner"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/busy_indicator"
+        app:layout_constraintTop_toTopOf="@+id/status_spinner"
         tools:visibility="gone" />
 
     <!--
@@ -172,19 +182,11 @@
         app:layout_constraintStart_toStartOf="parent" />
 
     <androidx.constraintlayout.widget.Group
-        android:id="@+id/model_warning_view"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        app:constraint_referenced_ids="model_warning_icon, model_warning_text"
-        tools:visibility="gone" />
-
-    <androidx.constraintlayout.widget.Group
-        android:id="@+id/recording_indicator"
+        android:id="@+id/status_group"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="invisible"
-        app:constraint_referenced_ids="busy_indicator, busy_indicator"
+        app:constraint_referenced_ids="status_spinner, status_text"
         tools:visibility="visible" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

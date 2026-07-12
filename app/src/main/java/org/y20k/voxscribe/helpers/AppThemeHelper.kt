@@ -89,14 +89,19 @@ object AppThemeHelper {
     }
 
 
-    /* Creates a themed context for the IME input view: applies the selected light / dark mode and, if enabled, dynamic colors */
-    fun createInputViewContext(context: Context): Context {
-        // resolve the selected theme to a night-mode flag; "follow system" keeps the context's current uiMode
-        val nightMode: Int = when (PreferencesHelper.loadThemeSelection()) {
+    /* Resolves the selected theme to a night-mode flag (UI_MODE_NIGHT_YES / _NO); "follow system" reads the context's current uiMode */
+    fun resolveNightMode(context: Context): Int =
+        when (PreferencesHelper.loadThemeSelection()) {
             Keys.STATE_THEME_LIGHT_MODE -> Configuration.UI_MODE_NIGHT_NO
             Keys.STATE_THEME_DARK_MODE -> Configuration.UI_MODE_NIGHT_YES
             else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         }
+
+
+    /* Creates a themed context for the IME input view: applies the selected light / dark mode and, if enabled, dynamic colors */
+    fun createInputViewContext(context: Context): Context {
+        // resolve the selected theme to a night-mode flag; "follow system" keeps the context's current uiMode
+        val nightMode: Int = resolveNightMode(context)
         // carry that night-mode into a config context — AppCompatDelegate's override does not reach an InputMethodService —
         // then apply the app's Material theme
         val configuration: Configuration = Configuration(context.resources.configuration).apply {

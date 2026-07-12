@@ -17,11 +17,14 @@ package org.y20k.voxscribe
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
+import android.view.Window
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.y20k.voxscribe.helpers.AppThemeHelper
 import org.y20k.voxscribe.helpers.ModelHelper
 import org.y20k.voxscribe.helpers.PreferencesHelper
 import org.y20k.voxscribe.helpers.RecorderHelper
@@ -105,6 +109,9 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.recordButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    // consuming the event skips the button's own onTouchEvent, so drive its pressed/ripple visual by hand
+                    view.drawableHotspotChanged(event.x, event.y)
+                    view.isPressed = true
                     // the mic is disabled without the permission, but re-check at action time: a mid-session
                     // revoke while the panel stays shown is not caught by onWindowShown
                     if (hasRecordAudioPermission()) {
@@ -115,6 +122,7 @@ class VoiceInputService: InputMethodService () {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
                     view.performClick() // accompany the touch handling with the accessibility click
                     stopRecording()
                     true
@@ -133,6 +141,8 @@ class VoiceInputService: InputMethodService () {
         if (inputViewThemeSignature != currentThemeSignature()) {
             setInputView(onCreateInputView())
         }
+        // tint the IME's navigation-bar controls (dismiss chevron + IME switcher) to match the panel background
+        applyNavigationBarAppearance()
         // re-evaluate on every show, so granting via the trampoline (or system settings) clears the
         // warning and re-enables the mic without restarting the IME
         refreshPermissionState()
@@ -176,6 +186,15 @@ class VoiceInputService: InputMethodService () {
     /* Builds a signature of the theme-affecting preferences; onWindowShown compares it to detect a settings change */
     private fun currentThemeSignature(): String =
         "${PreferencesHelper.loadThemeSelection()}|${PreferencesHelper.loadDynamicColorsEnabled()}"
+
+
+    /* Matches the IME window's navigation-bar icon tint to the panel: dark icons on a light panel, light on a dark one.
+       Without this the system keeps its default light icons, which vanish on the light theme's light panel. */
+    private fun applyNavigationBarAppearance() {
+        val imeWindow: Window = window?.window ?: return
+        val lightPanel: Boolean = AppThemeHelper.resolveNightMode(this) == Configuration.UI_MODE_NIGHT_NO
+        WindowCompat.getInsetsController(imeWindow, imeWindow.decorView).isAppearanceLightNavigationBars = lightPanel
+    }
 
 
     /* Starts push-to-talk capture, shows the recording indicator, and starts the cap countdown */
@@ -257,7 +276,7 @@ class VoiceInputService: InputMethodService () {
     private fun startCountdown() {
         countdownJob = serviceScope.launch {
             for (remaining in Keys.MAX_RECORDING_SECONDS downTo 1) {
-                layoutHolder.countdownText.text = remaining.toString()
+                layoutHolder.statusText.text = remaining.toString()
                 delay(1000L)
             }
             // cap reached — clear first so stopRecording's cancel is a no-op, then stop exactly like a release
@@ -286,7 +305,7 @@ class VoiceInputService: InputMethodService () {
     /* Shows or hides the recording indicator on the panel */
     private fun showRecordingState(recording: Boolean) {
         if (!::layoutHolder.isInitialized) return
-        layoutHolder.recordingIndicator.visibility = if (recording) View.VISIBLE else View.INVISIBLE
+        layoutHolder.statusGroup.visibility = if (recording) View.VISIBLE else View.INVISIBLE
     }
 
 
@@ -296,11 +315,11 @@ class VoiceInputService: InputMethodService () {
         transcribing = busy
         if (busy) {
             // reuse the countdown text view
-            layoutHolder.countdownText.setText(R.string.input_view_transcribing)
-            layoutHolder.recordingIndicator.visibility = View.VISIBLE
+            layoutHolder.statusText.setText(R.string.input_view_transcribing)
+            layoutHolder.statusGroup.visibility = View.VISIBLE
         } else {
-            layoutHolder.recordingIndicator.visibility = View.INVISIBLE
-            layoutHolder.countdownText.text = ""
+            layoutHolder.statusGroup.visibility = View.INVISIBLE
+            layoutHolder.statusText.text = ""
         }
         applyRecordButtonState()
     }
@@ -404,12 +423,9 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Sets the warning banner's tap action on its real child views — the modelWarningView Group is a zero-size
-       ConstraintLayout helper that receives no touches, so a listener on it would never fire */
+    /* Sets the warning banner's tap action on the full-width banner container */
     private fun setBannerClick(action: () -> Unit) {
-        val listener = View.OnClickListener { action() }
-        layoutHolder.modelWarningIcon.setOnClickListener(listener)
-        layoutHolder.modelWarningText.setOnClickListener(listener)
+        layoutHolder.modelWarningView.setOnClickListener { action() }
     }
 
 

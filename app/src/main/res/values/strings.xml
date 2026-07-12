@@ -28,9 +28,10 @@
     <string name="pref_model_category_title">Model</string>
     <string name="pref_model_file_title">Model file</string>
     <string name="pref_model_file_summary_none">No model selected</string>
+    <string name="pref_model_file_summary_invalid">Selected model missing or invalid</string>
     <!-- settings: model warning banner (shown when no usable Whisper model is selected) -->
     <string name="banner_model_missing">No Whisper model selected.</string>
-    <string name="banner_model_unreadable">Your Whisper model can\'t be opened — it may have been moved or deleted.</string>
+    <string name="banner_model_unreadable">Your Whisper model can\'t be opened. It may have been moved or deleted.</string>
     <string name="banner_model_invalid">The selected file isn\'t a valid Whisper model.</string>
     <string name="banner_model_choose_button">Choose file</string>
     <!-- toast: shown when a picked file is not a valid Whisper model -->
@@ -38,17 +39,19 @@
     <string name="pref_model_info_title">Model download guidance</string>
     <string name="pref_model_info_summary">Which Whisper model to download and where</string>
     <string name="model_info_dialog_title">Download a Whisper model</string>
-    <string name="model_info_dialog_message">Voxscribe needs a Whisper model file in GGML format. Download one from the Hugging Face repository ggerganov/whisper.cpp:\n\n• ggml-base-q5_1.bin (~60 MB) — recommended default\n• ggml-small-q5_1.bin (~190 MB) — better quality, slower\n• ggml-tiny-q5_1.bin (~32 MB) — for older or weak devices\n\nUse a multilingual model only. The .en (English-only) variants break both language modes.</string>
+    <string name="model_info_dialog_message">Voxscribe needs a Whisper model file in GGML format. Download one from the Hugging Face repository ggerganov/whisper.cpp:\n\n• ggml-base-q5_1.bin (~60 MB), the recommended default\n• ggml-small-q5_1.bin (~190 MB), better quality but slower\n• ggml-tiny-q5_1.bin (~32 MB), for older or weak devices\n\nUse a multilingual model only. The .en (English-only) variants break both language modes.</string>
     <string name="model_info_url">https://huggingface.co/ggerganov/whisper.cpp/tree/main</string>
     <string name="model_info_open_button">Open Hugging Face</string>
     <string name="dialog_button_close">Close</string>
 
-    <!-- settings: setup (enable Voxscribe as a keyboard and switch to it) -->
+    <!-- settings: setup (enable Voxscribe as a keyboard, switch to it, and grant microphone access) -->
     <string name="pref_setup_category_title">Setup</string>
     <string name="pref_enable_keyboard_title">Enable Voxscribe keyboard</string>
     <string name="pref_enable_keyboard_summary">Open the system keyboard settings to turn Voxscribe on</string>
     <string name="pref_switch_keyboard_title">Switch to Voxscribe</string>
     <string name="pref_switch_keyboard_summary">Pick Voxscribe as the active keyboard</string>
+    <string name="pref_microphone_permission_title">Microphone permission</string>
+    <string name="pref_microphone_permission_summary">Open app settings to allow microphone access for recording</string>
 
     <!-- settings: about -->
     <string name="pref_about_category_title">About</string>
