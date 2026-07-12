@@ -16,6 +16,7 @@
 #include <android/log.h>
 #include <errno.h>
 #include <unistd.h>
+#include <exception>
 #include <string>
 #include "whisper.h"
 
@@ -128,22 +129,39 @@ Java_org_y20k_voxscribe_WhisperBridge_nativeTranscribe(JNIEnv * env, jobject thi
     params.print_realtime   = false;
     params.print_timestamps = false;
 
-    const int result = whisper_full(context, params, samples_arr, samples_length);
+    // whisper.cpp can throw (e.g. std::out_of_range on a model that loads but has no tensors/vocab — its
+    // "empty model for testing" path). A C++ exception crossing this JNI boundary would abort the process,
+    // so catch it and report failure. Build the transcript inside the try; the JNI cleanup below runs either way.
+    std::string transcript;
+    int result = -1;
+    bool threw = false;
+    try {
+        result = whisper_full(context, params, samples_arr, samples_length);
+        if (result == 0) {
+            const int n_segments = whisper_full_n_segments(context);
+            for (int i = 0; i < n_segments; i++) {
+                transcript += whisper_full_get_segment_text(context, i);
+            }
+        }
+    } catch (const std::exception & exception) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "whisper_full threw: %s", exception.what());
+        threw = true;
+    } catch (...) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "whisper_full threw an unknown exception.");
+        threw = true;
+    }
 
     env->ReleaseFloatArrayElements(samples, samples_arr, JNI_ABORT);
     if (language_chars != nullptr) {
         env->ReleaseStringUTFChars(language, language_chars);
     }
 
+    if (threw) {
+        return nullptr;
+    }
     if (result != 0) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "whisper_full failed with code %d.", result);
         return nullptr;
-    }
-
-    std::string transcript;
-    const int n_segments = whisper_full_n_segments(context);
-    for (int i = 0; i < n_segments; i++) {
-        transcript += whisper_full_get_segment_text(context, i);
     }
 
     jbyteArray transcript_bytes = env->NewByteArray((jsize) transcript.size());

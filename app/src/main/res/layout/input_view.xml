@@ -142,6 +142,22 @@
         app:layout_constraintTop_toTopOf="@+id/busy_indicator"
         tools:text="30" />
 
+    <!-- transient "nothing recognized" hint (P7.3): centered in the countdown band, shown briefly after an empty transcript -->
+    <TextView
+        android:id="@+id/no_speech_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/input_view_no_speech"
+        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+        android:textColor="?attr/colorOnSurface"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@+id/busy_indicator"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/busy_indicator"
+        tools:visibility="gone" />
+
     <!--
         Reserved container for future V2 controls (post-processing, translation).
         Kept empty and gone in V1 — the single structural seam in the input view.

@@ -2,11 +2,19 @@
 
 ## Current state
 
-Phase P7 (language modes & polish) underway — P7.1 + P7.2 done. P7.2: the input panel now surfaces the
-no-/invalid-model state — on window show, once mic permission is held, the shared `ModelHelper` check runs
-off-main and a non-VALID model shows the warning banner + disables the mic (permission-before-model priority);
-picking a valid model clears it on next show. Phases P1–P6 done, plus P7.1–P7.2.
-Next: P7.3 (edge-state sweep), depends on P7.1 + P7.2 (both done). Implement via JOB_IMPLEMENT_ITERATION.md.
+Phase P7 (language modes & polish) underway — P7.1, P7.2, P7.3 done. P7.3 (edge-state sweep): the panel now
+gives centered "Nothing recognized" feedback on an empty/whitespace transcript, holds no stuck recording/busy
+state across rotation & field-switch (abandon-on-leave + cancellable transcription), and routes the mic's
+enabled state through one gate (permission && model usable && !transcribing). Folded in during the sweep: the
+warning banner is tappable again (listener moved off the zero-size Group), a native crash on a
+magic-valid/tensor-less model is guarded (try/catch in `whisper_jni.cpp`), and `PermissionActivity` no longer
+foregrounds the app's task (`taskAffinity=""`). Phases P1–P6 done, plus P7.1–P7.3.
+Next: P7.4 (styling pass + README) — the last iteration; completes phase P7 and task F. Implement via
+JOB_IMPLEMENT_ITERATION.md.
+
+Off-plan (2026-07-12): app theme selection + Material You dynamic colors + About section shipped and wired
+into the IME panel (commit `433e4c7`) — see History. P7.4 styling must reconcile with theming and now also
+the folded-in banner (full-width tap target still to do).
 
 ## Open issues
 
@@ -47,11 +55,21 @@ Next: P7.3 (edge-state sweep), depends on P7.1 + P7.2 (both done). Implement via
   the invalid state on settings re-entry. Polish → P7.4 (touches
   `SettingsFragment.kt`, not in P7.4's allowed files yet — add it there, or a
   small dedicated fix).
-- **Panel model-warning tap opens settings unscrolled:** P7.2's banner tap calls
-  plain `openSettings()`; criterion 1's "scrolled/focused on the model picker" was
-  deferred (needs `SettingsFragment`/`MainActivity`, outside P7.2's allowed files).
-  Settings already shows its own top banner, so the user still lands on the problem.
-  Add scroll-to-preference in P7.4 or a small dedicated fix.
+- **Panel model-warning tap — scroll-to-preference still deferred:** P7.3 restored the
+  banner tap (listener moved off the zero-size Group) and it opens `openSettings()`; the
+  "scrolled/focused on the model picker" part still needs `SettingsFragment`/`MainActivity`
+  → P7.4. Settings already shows its own top banner, so the user still lands on the problem.
+- **Theming reconciliation (P7.4):** the input panel now honors theme selection +
+  dynamic colors via `AppThemeHelper.createInputViewContext`; the styling pass must
+  build on this, not re-introduce static brand colors (off-plan work, commit `433e4c7`).
+- **Empty "test" model loads then returns null silently (P7.3 crash guard):** after the
+  `whisper_full` try/catch, a magic-valid but tensor-less model (whisper's "empty model
+  for testing" path) loads OK and returns null on every utterance — no crash, but also no
+  feedback (null ≠ the empty-transcript hint). Proper reject-at-load is fragile (whisper
+  doesn't expose "no tensors") → consider a warning on repeated null, or leave as-is.
+- **Input-view warning banner tap target is icon+text only (P7.3):** the listener now sits
+  on the real icon + text views (not the zero-size Group), but the gaps between them aren't
+  tappable → make the banner a full-width clickable container in P7.4.
 
 ## Decisions
 
@@ -97,6 +115,48 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-07-12 — P7.3 — Edge-state sweep
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` (no-speech feedback; `abandonRecording()` + `transcriptionJob` cancel-on-leave; single mic gate `applyRecordButtonState()`; `setBannerClick` on real views)
+    - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt` (`noSpeechText` + `modelWarningIcon` refs; `ImageView` import)
+    - `app/src/main/res/layout/input_view.xml` (new centered `no_speech_text`; scope expansion)
+    - `app/src/main/res/values/strings.xml` (`input_view_no_speech`)
+    - `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` (strip all `[...]` annotations + collapse whitespace; scope expansion)
+    - `app/src/main/cpp/whisper_jni.cpp` (try/catch guard around `whisper_full`; scope expansion)
+    - `app/src/main/AndroidManifest.xml` (`PermissionActivity` `taskAffinity=""`; scope expansion)
+- Notes:
+    - **Criterion 1 (empty/whitespace → feedback):** new **centered** `no_speech_text` view (user: `countdown_text` isn't centered, so a dedicated view). `commitTranscript` → `isBlank()` (was `isEmpty()`, missed a whitespace-only " " commit) + returns Boolean; `transcribe` shows the hint *after* `showBusyState(false)` clears the shared slot. `NO_SPEECH_FEEDBACK_MILLIS` file-local const (Keys.kt out of scope).
+    - **Scope expansion — WhisperBridge `[...]` strip (user-directed):** P6.4's `[BLANK_AUDIO]`-only strip missed localized non-speech tags (`[Musik]`/`[MUSIK]`). Now `Regex("\\[[^\\]]*\\]")` + `\s+`→`" "` (also merges segment newlines) → a pure-annotation clip becomes `""` → the hint. Single source of truth for every caller.
+    - **Criterion 2 (no stuck recording/busy):** `abandonRecording()` extracted; called in `onCreateInputView` (a recreation mid-hold — e.g. rotation — orphans the capture from its old view) and `onFinishInputView`; `transcriptionJob` cancelled on leave (no cross-field commit + the `finally` clears busy); transient hint dropped on leave. Rotation-*during-transcription* outcome is device-dependent (cancel vs. complete) — not a stuck state either way.
+    - **Criterion 3 (mutually consistent states):** single mic gate `applyRecordButtonState() = permission && modelUsable && !transcribing`, replacing three methods that each stomped `recordButton.isEnabled` (the flagged `showBusyState(false)` unconditional re-enable). New `modelUsable`/`transcribing` fields; `showModelWarning()` extracted; the transcribe else-branch drops the gate + warns on a mid-transcription load failure. Single banner view ⇒ two overlapping warnings impossible; permission-first priority kept. Mic now starts disabled on show until the async model check confirms usability.
+    - **Folded fix — banner tappable (user-approved):** the click listener sat on the zero-size `model_warning_view` Group (0dp×0dp, receives no touches) → broke P5.1's tap-to-retry and the fresh-install permission flow. Moved to the real icon + text views (`setBannerClick`). Full-width tap target deferred to P7.4.
+    - **Folded fix — native crash guard (user-approved scope expansion, `whisper_jni.cpp`):** a magic-valid but tensor-less model hits whisper's "empty model for testing" path, *loads OK*, then `whisper_full` throws `std::out_of_range` → SIGABRT (a C++ exception across JNI aborts — uncatchable in Kotlin). Wrapped `whisper_full` + segment extraction in C++ try/catch (`std::exception` + `catch(...)`) → returns null; JNI cleanup (`ReleaseFloatArrayElements`/`ReleaseStringUTFChars`) now runs on the throw path too. Latent since P6.3. `WhisperBridge.kt` needed no change (already treats null as failure). **Residual:** an empty "test" model now loads-then-returns-null silently (no crash, no feedback) — see Open issues.
+    - **Folded fix — PermissionActivity task affinity (user-approved scope expansion, `AndroidManifest.xml`):** `launchPermissionActivity`'s required `FLAG_ACTIVITY_NEW_TASK` + the activity's default (app package) task affinity made a banner-triggered permission request foreground the app's *existing* task — surfacing the last-opened activity (file picker / keyboard settings) behind the transparent trampoline. `taskAffinity=""` isolates it in its own task. Pre-existing P5.1 bug, surfaced by making the banner tappable.
+    - **Fixture correction:** the `lmgg` fake model (4 bytes: magic only) was the wrong tool for the else-branch — it crashes inference rather than failing the load. The real else-branch test is "delete the model before first use" → `ModelHelper` `UNREADABLE` → warning + mic disabled (verified).
+    - Verified (emulator, user): all three criteria + the four folded tests pass; logs confirm the crash guard (`whisper_full threw: map::at`) and the vanished-model warning (`ModelHelper … UNREADABLE`).
+
+### 2026-07-12 — Off-plan — App theme selection + dynamic colors (not a plan iteration)
+- Outcome: done — committed `433e4c7`
+- Files changed:
+    - `helpers/AppThemeHelper.kt` (new; ported from escapepod — `setTheme` via AppCompatDelegate, `setupDynamicColors`, and `createInputViewContext` for the IME panel)
+    - `SettingsFragment.kt` (General category: theme picker + dynamic-colors toggle; About category: tap-to-copy app version)
+    - `MainActivity.kt` (implements `OnSharedPreferenceChangeListener` → applies the theme when it changes)
+    - `Voxscribe.kt` (apply theme + dynamic colors at startup)
+    - `helpers/PreferencesHelper.kt` (register/unregister listener + theme / dynamic-color accessors)
+    - `ui/InputViewLayoutHolder.kt` (inflate through the themed context)
+    - `VoiceInputService.kt` (rebuild the cached input view when the theme signature changes)
+    - `Keys.kt`, `res/values/strings.xml`, three theme drawables (`ic_smartphone`, `ic_color_palette`, `ic_dialog`)
+- Notes:
+    - **Origin:** user hand-transferred escapepod's theming; this session cleaned it to voxscribe style (comments/naming, swapped the KTX `edit{}` for the project's `.edit().apply()`, dropped unused imports) and did the new IME wiring.
+    - **IME-theming gotcha:** `AppCompatDelegate.setDefaultNightMode` + `DynamicColors.applyToActivitiesIfAvailable` only touch Activities, never an `InputMethodService`. The panel inflates through `AppThemeHelper.createInputViewContext`: `createConfigurationContext` with the resolved `uiMode`, `ContextThemeWrapper(AppTheme)`, then `DynamicColors.wrapContextIfAvailable` (gated on the toggle).
+    - **Cached input view:** a theme change while the IME is live → `onWindowShown` compares a `themeSelection|dynamicColors` signature and calls `setInputView(onCreateInputView())`.
+    - **Ordering:** `saveDynamicColorsEnabled` runs before `setupDynamicColors` (the pref-change listener fires before the framework persists; `setupDynamicColors` reads the pref back).
+    - **Scope = dark/light + dynamic colors** (user choice; matches HeliBoard/FlorisBoard, which both do both on the keyboard surface).
+    - **Category order (user-set):** General → Speech recognition → Model → Setup → About.
+    - Verified (emulator, user): builds clean; theme picker / dynamic-colors toggle / version-copy work; panel honors the theme on fresh open and rebuilds on change.
+- Plan interaction: **P7.4 (styling pass)** must reconcile with theming (panel already honors theme + dynamic colors); P7.3 unaffected.
 
 ### 2026-07-11 — P7.2 — Invalid-model warning on the input view
 - Outcome: done

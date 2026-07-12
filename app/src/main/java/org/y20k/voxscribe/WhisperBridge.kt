@@ -107,9 +107,14 @@ object WhisperBridge {
             return@withContext null
         }
         Log.i(TAG, "Transcribed ${samples.size} samples in ${SystemClock.elapsedRealtime() - startTime} ms.")
-        // whisper prefixes segments with a space (tokenizer artifact); it also emits "[BLANK_AUDIO]"
-        // for silence / non-speech (whisper.cpp's own example strips it the same way) — drop it, then trim
-        String(transcriptBytes, Charsets.UTF_8).replace("[BLANK_AUDIO]", "").trim()
+        // whisper prefixes segments with a space (tokenizer artifact); it also wraps non-speech (silence,
+        // music, applause, …) in square brackets — "[BLANK_AUDIO]", "[Musik]", "[Applaus]" — in whatever
+        // language it detected. Strip every "[...]" annotation, collapse the whitespace it leaves behind
+        // (runs left mid-sentence and segment newlines) to single spaces, then trim; a pure-annotation clip becomes ""
+        String(transcriptBytes, Charsets.UTF_8)
+            .replace(Regex("\\[[^\\]]*\\]"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 
 

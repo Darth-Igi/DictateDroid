@@ -459,7 +459,7 @@ and layout space, nothing more.
         - Same shared check as settings (single source of truth — no duplicated
           logic).
 
-- [ ] **P7.3 — Edge-state sweep**
+- [x] **P7.3 — Edge-state sweep**
     - Depends: P7.1, P7.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`

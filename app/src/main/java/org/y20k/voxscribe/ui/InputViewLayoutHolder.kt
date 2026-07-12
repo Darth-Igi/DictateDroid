@@ -17,6 +17,7 @@ package org.y20k.voxscribe.ui
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.Group
@@ -42,7 +43,9 @@ class InputViewLayoutHolder(context: Context) {
     val languageButtonTwo: MaterialButton
     val recordingIndicator: Group
     val countdownText: TextView
+    val noSpeechText: TextView
     val modelWarningView: Group
+    val modelWarningIcon: ImageView
     val modelWarningText: TextView
 
 
@@ -60,7 +63,9 @@ class InputViewLayoutHolder(context: Context) {
         languageButtonTwo = rootView.findViewById(R.id.language_button_two)
         recordingIndicator = rootView.findViewById(R.id.recording_indicator)
         countdownText = rootView.findViewById(R.id.countdown_text)
+        noSpeechText = rootView.findViewById(R.id.no_speech_text)
         modelWarningView = rootView.findViewById(R.id.model_warning_view)
+        modelWarningIcon = rootView.findViewById(R.id.model_warning_icon)
         modelWarningText = rootView.findViewById(R.id.model_warning_text)
     }
 

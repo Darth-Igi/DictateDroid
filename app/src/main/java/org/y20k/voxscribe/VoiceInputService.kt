@@ -36,6 +36,10 @@ import org.y20k.voxscribe.helpers.RecorderHelper
 import org.y20k.voxscribe.ui.InputViewLayoutHolder
 
 
+/* How long the transient "nothing recognized" hint stays on the panel */
+private const val NO_SPEECH_FEEDBACK_MILLIS: Long = 1500L
+
+
 /*
  * VoiceInputService class
  */
@@ -56,6 +60,12 @@ class VoiceInputService: InputMethodService () {
     /* Counts down the recording cap and stops at zero; cancelled on early release */
     private var countdownJob: Job? = null
 
+    /* Auto-hides the transient "nothing recognized" hint after a short delay; cancelled when a new recording starts */
+    private var noSpeechJob: Job? = null
+
+    /* The in-flight transcription coroutine; cancelled when the user leaves the input view so it can't commit into another field */
+    private var transcriptionJob: Job? = null
+
     /* Favourite-language selection state (favourite-languages mode) */
     private var favouriteLanguageOne: String = Keys.DEFAULT_LANGUAGE_ONE
     private var favouriteLanguageTwo: String = Keys.DEFAULT_LANGUAGE_TWO
@@ -63,10 +73,18 @@ class VoiceInputService: InputMethodService () {
     /* Active favourite (ISO code) chosen on the panel; held in the service so it survives IME show/hide */
     private var activeLanguageCode: String? = null
 
+    /* Cached result of the last model validity check; the mic stays disabled until a usable model is confirmed */
+    private var modelUsable: Boolean = false
+
+    /* True while a transcription is running; the mic is disabled for its duration */
+    private var transcribing: Boolean = false
+
 
     /* Overrides onCreateInputView from InputMethodService */
     override fun onCreateInputView(): View {
         Log.v(TAG, "Creating input view.")
+        // a recreation mid-hold (e.g. rotation) orphans the capture from its old view — abandon it so the fresh panel is clean
+        abandonRecording()
         layoutHolder = InputViewLayoutHolder(this)
         inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
@@ -128,12 +146,11 @@ class VoiceInputService: InputMethodService () {
     /* Overrides onFinishInputView from InputMethodService */
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        // leaving the input view mid-hold: drop the capture and release the recorder
-        if (RecorderHelper.isRecording) {
-            cancelCountdown()
-            RecorderHelper.cancel()
-            showRecordingState(false)
-        }
+        // leaving the panel: abandon any in-flight capture, cancel a running transcription so it can't commit into
+        // another field, and drop the transient hint — a later return starts from a clean baseline
+        abandonRecording()
+        transcriptionJob?.cancel()
+        hideNoSpeechFeedback()
     }
 
 
@@ -164,6 +181,8 @@ class VoiceInputService: InputMethodService () {
     /* Starts push-to-talk capture, shows the recording indicator, and starts the cap countdown */
     private fun startRecording() {
         if (RecorderHelper.start()) {
+            // clear any lingering "nothing recognized" hint before the recording indicator reclaims the same slot
+            hideNoSpeechFeedback()
             showRecordingState(true)
             startCountdown()
         }
@@ -175,10 +194,10 @@ class VoiceInputService: InputMethodService () {
         if (!RecorderHelper.isRecording) return
         cancelCountdown()
         showRecordingState(false)
-        serviceScope.launch {
+        transcriptionJob = serviceScope.launch {
             val samples: FloatArray = RecorderHelper.stop()
             Log.i(TAG, "Push-to-talk captured ${samples.size} samples.")
-            // skip the phantom zero-sample capture (the cap+release double-stop edge, → P7.3) — no point loading the model for it
+            // skip the phantom zero-sample capture (the cap+release double-stop edge) — no point loading the model for it
             if (samples.isNotEmpty()) {
                 transcribe(samples)
             }
@@ -189,20 +208,29 @@ class VoiceInputService: InputMethodService () {
     /* Ensures the model is loaded, transcribes the captured samples, and commits the result to the focused field */
     private suspend fun transcribe(samples: FloatArray) {
         showBusyState(true)
+        // set when inference ran but produced no usable text — the hint is shown once the busy state clears
+        var recognizedNothing = false
         try {
             // loads lazily on first use, reuses the resident model, reloads if the picked model changed;
-            // false means no usable model (none selected / unreadable) — skip quietly, the panel warning is P7.2
+            // false means the model is no longer usable — handled in the else branch below
             if (WhisperBridge.ensureModelLoaded(this)) {
                 // null (auto mode) enables whisper's auto-detection; otherwise the active favourite ISO code
                 val transcript: String? = WhisperBridge.transcribe(samples, resolveTranscriptionLanguage())
                 if (transcript != null) {
                     Log.i(TAG, "Transcript: $transcript")
-                    commitTranscript(transcript)
+                    recognizedNothing = !commitTranscript(transcript)
                 }
+            } else {
+                // the model became unusable since the panel last checked (e.g. the file vanished) — warn and drop the
+                // mic gate so the panel stays consistent; the finally re-applies the mic state, onWindowShown re-checks
+                modelUsable = false
+                showModelWarning()
             }
         } finally {
             showBusyState(false)
         }
+        // showBusyState(false) clears the shared indicator slot, so surface the hint only afterwards
+        if (recognizedNothing) showNoSpeechFeedback()
     }
 
 
@@ -213,14 +241,15 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Runs the transcript through the V2 processor seam and commits it into the focused field at the cursor */
-    private fun commitTranscript(transcript: String) {
+    /* Runs the transcript through the V2 processor seam and commits it at the cursor; returns whether anything was committed */
+    private fun commitTranscript(transcript: String): Boolean {
         val text: String = TranscriptProcessor.process(transcript)
-        // empty result commits nothing; the "nothing recognized" feedback for this case arrives in P7.3
-        if (text.isEmpty()) return
+        // empty or whitespace-only means nothing was recognized — commit nothing; the caller shows a subtle hint instead
+        if (text.isBlank()) return false
         // currentInputConnection is null when the field is gone (e.g. the user left mid-transcription) — commits nothing
         // append a trailing space so consecutive dictations don't run together
         currentInputConnection?.commitText("$text ", 1)
+        return true
     }
 
 
@@ -245,6 +274,15 @@ class VoiceInputService: InputMethodService () {
     }
 
 
+    /* Abandons an in-flight push-to-talk capture and its countdown (input view torn down or recreated mid-hold) */
+    private fun abandonRecording() {
+        if (!RecorderHelper.isRecording) return
+        cancelCountdown()
+        RecorderHelper.cancel()
+        showRecordingState(false)
+    }
+
+
     /* Shows or hides the recording indicator on the panel */
     private fun showRecordingState(recording: Boolean) {
         if (!::layoutHolder.isInitialized) return
@@ -252,18 +290,40 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Shows or hides the transcribing busy state: spinner in the slot, countdown text view relabelled "Transcribing…" and disabled */
+    /* Shows or hides the transcribing busy state: spinner in the slot, countdown text view relabelled "Transcribing…" */
     private fun showBusyState(busy: Boolean) {
         if (!::layoutHolder.isInitialized) return
-        layoutHolder.recordButton.isEnabled = !busy
+        transcribing = busy
         if (busy) {
             // reuse the countdown text view
             layoutHolder.countdownText.setText(R.string.input_view_transcribing)
             layoutHolder.recordingIndicator.visibility = View.VISIBLE
-         } else {
+        } else {
             layoutHolder.recordingIndicator.visibility = View.INVISIBLE
             layoutHolder.countdownText.text = ""
         }
+        applyRecordButtonState()
+    }
+
+
+    /* Briefly shows the centered "nothing recognized" hint, then auto-hides it */
+    private fun showNoSpeechFeedback() {
+        if (!::layoutHolder.isInitialized) return
+        noSpeechJob?.cancel()
+        layoutHolder.noSpeechText.visibility = View.VISIBLE
+        noSpeechJob = serviceScope.launch {
+            delay(NO_SPEECH_FEEDBACK_MILLIS)
+            layoutHolder.noSpeechText.visibility = View.GONE
+            noSpeechJob = null
+        }
+    }
+
+
+    /* Hides the "nothing recognized" hint and cancels its pending auto-hide */
+    private fun hideNoSpeechFeedback() {
+        noSpeechJob?.cancel()
+        noSpeechJob = null
+        if (::layoutHolder.isInitialized) layoutHolder.noSpeechText.visibility = View.GONE
     }
 
 
@@ -292,23 +352,23 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Reflects the RECORD_AUDIO permission state on the panel: mic enabled when granted, warning banner when not */
+    /* Reflects the RECORD_AUDIO permission state on the panel: permission-denied banner when not granted, cleared when granted */
     private fun refreshPermissionState() {
         if (!::layoutHolder.isInitialized) return
-        val granted: Boolean = hasRecordAudioPermission()
-        layoutHolder.recordButton.isEnabled = granted
-        if (granted) {
+        if (hasRecordAudioPermission()) {
+            // permission owns the banner; clear it here, then refreshModelState re-shows it if the model is unusable
             layoutHolder.modelWarningView.visibility = View.GONE
         } else {
             layoutHolder.modelWarningText.setText(R.string.input_view_permission_denied)
-            layoutHolder.modelWarningView.setOnClickListener { launchPermissionActivity() }
+            setBannerClick { launchPermissionActivity() }
             layoutHolder.modelWarningView.visibility = View.VISIBLE
         }
+        applyRecordButtonState()
     }
 
 
-    /* Reflects the stored model's validity on the panel while the mic permission is held: warns and disables the
-       mic when the shared ModelHelper check reports the model unusable, clears the warning when it is valid */
+    /* Reflects the stored model's validity on the panel while the mic permission is held: warns when the shared
+       ModelHelper check reports the model unusable, clears the warning when it is valid */
     private fun refreshModelState() {
         if (!::layoutHolder.isInitialized) return
         // permission has priority and owns the banner; only check the model once the mic permission is granted
@@ -317,16 +377,39 @@ class VoiceInputService: InputMethodService () {
             val state: ModelHelper.ModelState = withContext(Dispatchers.IO) { ModelHelper.checkModel(this@VoiceInputService) }
             // a permission revoke during the off-main check hands the banner back to permission handling
             if (!hasRecordAudioPermission()) return@launch
-            if (state == ModelHelper.ModelState.VALID) {
+            modelUsable = state == ModelHelper.ModelState.VALID
+            if (modelUsable) {
                 layoutHolder.modelWarningView.visibility = View.GONE
-                layoutHolder.recordButton.isEnabled = true
             } else {
-                layoutHolder.modelWarningText.setText(R.string.input_view_model_warning)
-                layoutHolder.modelWarningView.setOnClickListener { openSettings() }
-                layoutHolder.modelWarningView.visibility = View.VISIBLE
-                layoutHolder.recordButton.isEnabled = false
+                showModelWarning()
             }
+            applyRecordButtonState()
         }
+    }
+
+
+    /* Enables the mic only when recording is actually possible: permission granted, a usable model, and not mid-transcription */
+    private fun applyRecordButtonState() {
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.recordButton.isEnabled = hasRecordAudioPermission() && modelUsable && !transcribing
+    }
+
+
+    /* Shows the invalid-model warning banner on the panel (tap opens settings) */
+    private fun showModelWarning() {
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.modelWarningText.setText(R.string.input_view_model_warning)
+        setBannerClick { openSettings() }
+        layoutHolder.modelWarningView.visibility = View.VISIBLE
+    }
+
+
+    /* Sets the warning banner's tap action on its real child views — the modelWarningView Group is a zero-size
+       ConstraintLayout helper that receives no touches, so a listener on it would never fire */
+    private fun setBannerClick(action: () -> Unit) {
+        val listener = View.OnClickListener { action() }
+        layoutHolder.modelWarningIcon.setOnClickListener(listener)
+        layoutHolder.modelWarningText.setOnClickListener(listener)
     }
 
 

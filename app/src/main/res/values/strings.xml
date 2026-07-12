@@ -67,4 +67,5 @@
     <string name="input_view_model_warning">No usable Whisper model. Tap to choose one.</string>
     <string name="input_view_permission_denied">Microphone access needed. Tap to grant.</string>
     <string name="input_view_transcribing">Transcribing…</string>
+    <string name="input_view_no_speech">Nothing recognized</string>
 </resources>
