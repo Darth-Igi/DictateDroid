@@ -14,7 +14,7 @@
     android:id="@+id/input_view_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/colorSurface">
+    android:background="?attr/colorSurfaceContainer">
 
     <!-- settings: rarely used, kept small and out of the way in the top-start corner -->
     <com.google.android.material.button.MaterialButton
