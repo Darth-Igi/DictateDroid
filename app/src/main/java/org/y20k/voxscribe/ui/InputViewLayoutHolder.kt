@@ -15,7 +15,6 @@
 package org.y20k.voxscribe.ui
 
 import android.content.Context
-import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
@@ -25,6 +24,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import org.y20k.voxscribe.R
+import org.y20k.voxscribe.helpers.AppThemeHelper
 
 
 /*
@@ -46,11 +46,11 @@ class InputViewLayoutHolder(context: Context) {
     val modelWarningText: TextView
 
 
-    /* Init: inflate through the app's Material theme and wire the views */
+    /* Init: inflate through the themed input-view context and wire the views */
     init {
-        // inflate through the app's Material theme; the IME's own context lacks the
-        // Material attributes (colorSurface, textAppearance*) this layout references
-        val themedContext: Context = ContextThemeWrapper(context, R.style.AppTheme)
+        // inflate through AppThemeHelper's themed context: the app's Material theme plus the selected
+        // light / dark mode and (if enabled) dynamic colors — the IME's own context carries none of these
+        val themedContext: Context = AppThemeHelper.createInputViewContext(context)
         rootView = LayoutInflater.from(themedContext).inflate(R.layout.input_view, null)
         recordButton = rootView.findViewById(R.id.record_button)
         settingsButton = rootView.findViewById(R.id.settings_button)

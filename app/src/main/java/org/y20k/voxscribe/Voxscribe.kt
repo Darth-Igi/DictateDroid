@@ -16,6 +16,8 @@ package org.y20k.voxscribe
 
 import android.app.Application
 import android.util.Log
+import org.y20k.voxscribe.helpers.AppThemeHelper
+import org.y20k.voxscribe.helpers.PreferencesHelper
 import org.y20k.voxscribe.helpers.PreferencesHelper.initPreferences
 
 
@@ -33,6 +35,12 @@ class Voxscribe: Application () {
         super.onCreate()
         Log.v(TAG, "Voxscribe application started.")
         initPreferences()
+
+        // apply the selected app theme (light / dark / follow system)
+        AppThemeHelper.setTheme(PreferencesHelper.loadThemeSelection())
+
+        // apply Material You dynamic colors when the user enabled them
+        AppThemeHelper.setupDynamicColors(this)
     }
 
 }

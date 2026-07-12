@@ -24,6 +24,8 @@ object Keys {
     const val PREFERENCES_FILE_NAME_SUFFIX: String = "_preferences"
 
     // preference keys
+    const val PREF_DYNAMIC_COLORS: String = "prefDynamicColors"
+    const val PREF_THEME_SELECTION: String = "prefThemeSelection"
     const val PREF_AUTO_DETECT_LANGUAGE: String = "prefAutoDetectLanguage"
     const val PREF_LANGUAGE_ONE: String = "prefLanguageOne"
     const val PREF_LANGUAGE_TWO: String = "prefLanguageTwo"
@@ -49,5 +51,10 @@ object Keys {
     // recording
     // hard cap on push-to-talk length — whisper natively processes 30-second windows; longer input would need chunking
     const val MAX_RECORDING_SECONDS: Int = 30
+
+    // theme states
+    const val STATE_THEME_FOLLOW_SYSTEM: String = "stateFollowSystem"
+    const val STATE_THEME_LIGHT_MODE: String = "stateLightMode"
+    const val STATE_THEME_DARK_MODE: String = "stateDarkMode"
 
 }

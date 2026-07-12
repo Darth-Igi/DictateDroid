@@ -14,8 +14,13 @@
 
 package org.y20k.voxscribe
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -32,7 +37,9 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.y20k.voxscribe.helpers.AppThemeHelper
 import org.y20k.voxscribe.helpers.ModelHelper
 import org.y20k.voxscribe.helpers.PreferencesHelper
 import java.util.Locale
@@ -63,6 +70,49 @@ class SettingsFragment: PreferenceFragmentCompat () {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val context = preferenceManager.context
         val screen = preferenceManager.createPreferenceScreen(context)
+
+        // category: general
+        val generalCategory = PreferenceCategory(context).apply {
+            title = getString(R.string.pref_general_category_title)
+        }
+        screen.addPreference(generalCategory)
+
+        // theme picker: light / dark / follow-system; MainActivity's preference listener applies the chosen theme
+        val themeSelection: ListPreference = ListPreference(context).apply {
+            title = getString(R.string.pref_theme_selection_title)
+            setIcon(R.drawable.ic_smartphone_24dp)
+            key = Keys.PREF_THEME_SELECTION
+            summary = "${getString(R.string.pref_theme_selection_summary)} ${PreferencesHelper.getCurrentTheme(context)}"
+            entries = arrayOf(getString(R.string.pref_theme_selection_mode_device_default), getString(R.string.pref_theme_selection_mode_light), getString(R.string.pref_theme_selection_mode_dark))
+            entryValues = arrayOf(Keys.STATE_THEME_FOLLOW_SYSTEM, Keys.STATE_THEME_LIGHT_MODE, Keys.STATE_THEME_DARK_MODE)
+            setDefaultValue(Keys.STATE_THEME_FOLLOW_SYSTEM)
+            setOnPreferenceChangeListener { _, newValue ->
+                // reflect the new choice in the summary; MainActivity's preference listener applies the theme
+                val index: Int = entryValues.indexOf(newValue)
+                summary = "${getString(R.string.pref_theme_selection_summary)} ${entries[index]}"
+                true
+            }
+        }
+        generalCategory.addPreference(themeSelection)
+
+        // dynamic colors toggle: turns "Dynamic Colors" on / off (Android 12+ only)
+        val enableDynamicColors: SwitchPreferenceCompat = SwitchPreferenceCompat(context).apply {
+            title = getString(R.string.pref_dynamic_colors_title)
+            setIcon(R.drawable.ic_color_palette_24dp)
+            key = Keys.PREF_DYNAMIC_COLORS
+            summaryOn = getString(R.string.pref_dynamic_colors_summary_enabled)
+            summaryOff = getString(R.string.pref_dynamic_colors_summary_disabled)
+            isVisible = DynamicColors.isDynamicColorAvailable()
+            setDefaultValue(PreferencesHelper.loadDynamicColorsEnabled())
+            setOnPreferenceChangeListener { _, newValue ->
+                // the change listener runs before the framework persists, so store the new value first — setupDynamicColors reads it back
+                PreferencesHelper.saveDynamicColorsEnabled(newValue as Boolean)
+                AppThemeHelper.setupDynamicColors(requireActivity().application)
+                requireActivity().recreate()
+                true
+            }
+        }
+        generalCategory.addPreference(enableDynamicColors)
 
         // category: speech recognition
         val speechCategory = PreferenceCategory(context).apply {
@@ -142,7 +192,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         val modelInfo = Preference(context).apply {
             title = getString(R.string.pref_model_info_title)
             summary = getString(R.string.pref_model_info_summary)
-            setIcon(R.drawable.ic_info_24)
+            setIcon(R.drawable.ic_dialog_24)
             isPersistent = false
             setOnPreferenceClickListener {
                 showModelInfoDialog()
@@ -151,7 +201,10 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         modelCategory.addPreference(modelInfo)
 
-        // category: setup — enable Voxscribe and switch to it (kept last, below Model)
+        // A future "Post-processing" category (V2 seam) slots in here, below the
+        // speech-recognition category — see PROJECT_BRIEF "Future work". Not built in V1.
+
+        // category: setup — enable Voxscribe and switch to it
         val setupCategory = PreferenceCategory(context).apply {
             title = getString(R.string.pref_setup_category_title)
         }
@@ -177,15 +230,38 @@ class SettingsFragment: PreferenceFragmentCompat () {
             setIcon(R.drawable.ic_keyboard_24)
             isPersistent = false
             setOnPreferenceClickListener {
-                val inputMethodManager = requireContext().getSystemService(InputMethodManager::class.java)
+                val inputMethodManager =
+                    requireContext().getSystemService(InputMethodManager::class.java)
                 inputMethodManager?.showInputMethodPicker()
                 true
             }
         }
         setupCategory.addPreference(switchKeyboard)
 
-        // A future "Post-processing" category (V2 seam) slots in here, below the
-        // speech-recognition category — see PROJECT_BRIEF "Future work". Not built in V1.
+        // category: about
+        val aboutCategory = PreferenceCategory(context).apply {
+            title = getString(R.string.pref_about_category_title)
+        }
+        screen.addPreference(aboutCategory)
+
+        // app version: tap the row to copy the version string to the clipboard
+        val appVersion = Preference(context).apply {
+            title = getString(R.string.pref_app_version_title)
+            setIcon(R.drawable.ic_info_24)
+            summary = "${getString(R.string.pref_app_version_summary)} ${getAppVersion()} (${getString(R.string.app_version_name)})"
+            setOnPreferenceClickListener {
+                val clipData: ClipData = ClipData.newPlainText(getString(R.string.pref_app_version_title), summary)
+                val clipboardManager: ClipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboardManager.setPrimaryClip(clipData)
+                // Android 13+ shows its own copy confirmation, so only toast on older versions
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    Toast.makeText(context, R.string.toast_message_copied_to_clipboard, Toast.LENGTH_LONG).show()
+                }
+                true
+            }
+        }
+        aboutCategory.addPreference(appVersion)
+
 
         preferenceScreen = screen
     }
@@ -304,6 +380,17 @@ class SettingsFragment: PreferenceFragmentCompat () {
             }
         }
         return null
+    }
+
+    /* Retrieves the app version name from the package manager */
+    private fun getAppVersion(): String {
+        val context = preferenceManager.context
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0L))
+        } else {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        return packageInfo.versionName ?: ""
     }
 
 }

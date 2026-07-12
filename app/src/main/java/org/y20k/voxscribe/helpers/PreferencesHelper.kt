@@ -17,6 +17,7 @@ package org.y20k.voxscribe.helpers
 import android.content.Context
 import android.content.SharedPreferences
 import org.y20k.voxscribe.Keys
+import org.y20k.voxscribe.R
 
 
 /*
@@ -30,6 +31,42 @@ object PreferencesHelper {
     /* Initialize a single sharedPreferences object when the app is launched */
     fun Context.initPreferences() {
         sharedPreferences = getSharedPreferences("$packageName${Keys.PREFERENCES_FILE_NAME_SUFFIX}", Context.MODE_PRIVATE)
+    }
+
+    /* Registers a listener for shared-preferences changes */
+    fun registerPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    /* Unregisters a shared-preferences change listener */
+    fun unregisterPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    /* Loads whether dynamic colors are enabled */
+    fun loadDynamicColorsEnabled(): Boolean {
+        return sharedPreferences.getBoolean(Keys.PREF_DYNAMIC_COLORS, false)
+    }
+
+    /* Saves whether dynamic colors are enabled */
+    fun saveDynamicColorsEnabled(enabled: Boolean) {
+        sharedPreferences.edit()
+            .putBoolean(Keys.PREF_DYNAMIC_COLORS, enabled)
+            .apply()
+    }
+
+    /* Loads the currently selected app theme */
+    fun loadThemeSelection(): String {
+        return sharedPreferences.getString(Keys.PREF_THEME_SELECTION, Keys.STATE_THEME_FOLLOW_SYSTEM) ?: Keys.STATE_THEME_FOLLOW_SYSTEM
+    }
+
+    /* Returns a human-readable label for the selected app theme */
+    fun getCurrentTheme(context: Context): String {
+        return when (loadThemeSelection()) {
+            Keys.STATE_THEME_LIGHT_MODE -> context.getString(R.string.pref_theme_selection_mode_light)
+            Keys.STATE_THEME_DARK_MODE -> context.getString(R.string.pref_theme_selection_mode_dark)
+            else -> context.getString(R.string.pref_theme_selection_mode_device_default)
+        }
     }
 
     /* Loads whether automatic language detection is enabled */

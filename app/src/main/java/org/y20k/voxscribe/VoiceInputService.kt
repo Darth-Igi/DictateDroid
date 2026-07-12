@@ -47,6 +47,9 @@ class VoiceInputService: InputMethodService () {
     /* Holds the inflated input view and its controls */
     private lateinit var layoutHolder: InputViewLayoutHolder
 
+    /* Theme + dynamic-colors signature the current input view was inflated with; a change triggers a rebuild */
+    private var inputViewThemeSignature: String? = null
+
     /* Coroutine scope for service-lifetime background work */
     private val serviceScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -65,6 +68,7 @@ class VoiceInputService: InputMethodService () {
     override fun onCreateInputView(): View {
         Log.v(TAG, "Creating input view.")
         layoutHolder = InputViewLayoutHolder(this)
+        inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchToPreviousInputMethod() }
         // the warning banner's click target is state-dependent (permission vs. model) and is set per state
@@ -107,6 +111,10 @@ class VoiceInputService: InputMethodService () {
     /* Overrides onWindowShown from InputMethodService */
     override fun onWindowShown() {
         super.onWindowShown()
+        // the input view is cached; if the theme or dynamic-colors setting changed in settings, rebuild it so the change shows
+        if (inputViewThemeSignature != currentThemeSignature()) {
+            setInputView(onCreateInputView())
+        }
         // re-evaluate on every show, so granting via the trampoline (or system settings) clears the
         // warning and re-enables the mic without restarting the IME
         refreshPermissionState()
@@ -146,6 +154,11 @@ class VoiceInputService: InputMethodService () {
         }
         startActivity(intent)
     }
+
+
+    /* Builds a signature of the theme-affecting preferences; onWindowShown compares it to detect a settings change */
+    private fun currentThemeSignature(): String =
+        "${PreferencesHelper.loadThemeSelection()}|${PreferencesHelper.loadDynamicColorsEnabled()}"
 
 
     /* Starts push-to-talk capture, shows the recording indicator, and starts the cap countdown */
