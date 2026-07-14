@@ -99,6 +99,12 @@ class VoiceInputService: InputMethodService () {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
+        // a rebuilt view (theme change in settings or a system theme switch) joins an already-attached window
+        // whose insets pass has run — request a fresh dispatch on attach so the listener above fires
+        layoutHolder.rootView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) { ViewCompat.requestApplyInsets(view) }
+            override fun onViewDetachedFromWindow(view: View) { }
+        })
         inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchToPreviousInputMethod() }
