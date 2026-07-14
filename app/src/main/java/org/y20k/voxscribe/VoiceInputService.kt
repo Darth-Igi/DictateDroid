@@ -23,6 +23,7 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.Window
+import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -107,7 +108,7 @@ class VoiceInputService: InputMethodService () {
         })
         inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
-        layoutHolder.keyboardButton.setOnClickListener { switchToPreviousInputMethod() }
+        layoutHolder.keyboardButton.setOnClickListener { switchBackToKeyboard() }
         // the warning banner's click target is state-dependent (permission vs. model) and is set per state
         // in refreshPermissionState()/refreshModelState() — permission takes priority, then the model
         // favourite-languages mode: tapping a language button makes it the active transcription language
@@ -195,6 +196,17 @@ class VoiceInputService: InputMethodService () {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         startActivity(intent)
+    }
+
+
+    /* Returns to a regular keyboard: the previous IME when the system remembers one, otherwise the next
+       enabled IME; as a last resort (nothing to rotate to) the system keyboard picker */
+    private fun switchBackToKeyboard() {
+        // no previous IME is recorded when Voxscribe was selected directly (picker/settings) or after a reboot
+        if (switchToPreviousInputMethod()) return
+        if (switchToNextInputMethod(false)) return
+        // nothing to switch to (e.g. Voxscribe is the only enabled keyboard) — let the user pick
+        getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
 
 
