@@ -4,9 +4,6 @@ Reference brief for Voxscribe, read by the planning AI at the start
 of every task and by the coding AI for the Build section. Keep it
 terse and factual; no prose for human readers.
 
-**Target-state brief:** the app is greenfield; this describes the intended
-architecture that `.ai/WORK_PLAN.md` builds. Update as reality lands.
-
 ## Summary
 
 Voice-input IME (keyboard) — push-to-talk speech recording, on-device Whisper
@@ -63,7 +60,7 @@ committed to the focused text field. The only regular UI is a settings screen
   "transcript produced" and `commitText` — the only place post-processing or
   translation may later hook in.
 
-## Key files (planned target paths)
+## Key files
 
 | Path | Role |
 |------|------|

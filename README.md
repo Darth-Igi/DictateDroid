@@ -33,5 +33,14 @@ Voxscribe does not ship a speech model. You download one yourself and point the 
 ## A word on privacy
 Voxscribe works entirely on your device. Your speech is recorded while you hold the mic button, transcribed locally by whisper.cpp. There is no web service behind Voxscribe. The Whisper model stays wherever you saved it. The only permission Voxscribe requests is microphone access, needed to record your voice. Voxscribe does not hold the `INTERNET` permission. It cannot transmit data.
 
+## Build from source
+Voxscribe bundles whisper.cpp as a git submodule, so clone with submodules included:
+
+```
+git clone --recurse-submodules https://codeberg.org/y20k/voxscribe.git
+```
+
+If you already cloned without them, run `git submodule update --init` once inside the project. A plain source archive (ZIP) does not include the submodule, and the native build then fails with a missing `external/whisper.cpp/CMakeLists.txt`. Building also needs the Android NDK and CMake, which Android Studio installs on first sync.
+
 ## Screenshots
 [<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/01.png" width="240">](https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/01.png) [<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/02.png" width="240">](https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/02.png) [<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/03.png" width="240">](https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/03.png)
