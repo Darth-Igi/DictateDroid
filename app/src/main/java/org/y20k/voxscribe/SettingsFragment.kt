@@ -98,7 +98,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         // dynamic colors toggle: turns "Dynamic Colors" on / off (Android 12+ only)
         val enableDynamicColors: SwitchPreferenceCompat = SwitchPreferenceCompat(context).apply {
             title = getString(R.string.pref_dynamic_colors_title)
-            setIcon(R.drawable.ic_color_palette_24dp)
+            setIcon(R.drawable.ic_color_palette_24)
             key = Keys.PREF_DYNAMIC_COLORS
             summaryOn = getString(R.string.pref_dynamic_colors_summary_enabled)
             summaryOff = getString(R.string.pref_dynamic_colors_summary_disabled)
