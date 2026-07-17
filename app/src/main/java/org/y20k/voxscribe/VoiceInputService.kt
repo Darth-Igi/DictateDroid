@@ -20,6 +20,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.Window
@@ -45,6 +46,12 @@ import org.y20k.voxscribe.ui.InputViewLayoutHolder
 
 /* How long the transient "nothing recognized" hint stays on the panel */
 private const val NO_SPEECH_FEEDBACK_MILLIS: Long = 1500L
+
+/* Pause between word deletions while backspace stays held */
+private const val WORD_DELETE_REPEAT_MILLIS: Long = 750L
+
+/* How far before the cursor a word delete looks for the word boundary */
+private const val WORD_DELETE_LOOKBACK_CHARS: Int = 256
 
 
 /*
@@ -72,6 +79,9 @@ class VoiceInputService: InputMethodService () {
 
     /* The in-flight transcription coroutine; cancelled when the user leaves the input view so it can't commit into another field */
     private var transcriptionJob: Job? = null
+
+    /* Repeats word deletions while backspace stays held; cancelled on release */
+    private var wordDeleteJob: Job? = null
 
     /* Favourite-language selection state (favourite-languages mode) */
     private var favouriteLanguageOne: String = Keys.DEFAULT_LANGUAGE_ONE
@@ -109,6 +119,19 @@ class VoiceInputService: InputMethodService () {
         inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchBackToKeyboard() }
+        // backspace: a tap acts like a hardware backspace, holding deletes word by word until release
+        layoutHolder.backspaceButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+        layoutHolder.backspaceButton.setOnLongClickListener {
+            startWordDelete()
+            true
+        }
+        // watch only for the release that ends a hold — not consuming keeps the button's own touch handling intact
+        layoutHolder.backspaceButton.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> stopWordDelete()
+            }
+            false
+        }
         // the warning banner's click target is state-dependent (permission vs. model) and is set per state
         // in refreshPermissionState()/refreshModelState() — permission takes priority, then the model
         // favourite-languages mode: tapping a language button makes it the active transcription language
@@ -176,6 +199,7 @@ class VoiceInputService: InputMethodService () {
         // another field, and drop the transient hint — a later return starts from a clean baseline
         abandonRecording()
         transcriptionJob?.cancel()
+        stopWordDelete()
         hideNoSpeechFeedback()
     }
 
@@ -284,6 +308,45 @@ class VoiceInputService: InputMethodService () {
     private fun resolveTranscriptionLanguage(): String? {
         if (PreferencesHelper.loadAutoDetectLanguage()) return null
         return activeLanguageCode ?: PreferencesHelper.loadLanguageOne()
+    }
+
+
+    /* Starts hold-to-delete: removes the word before the cursor, then repeats until release or nothing is left */
+    private fun startWordDelete() {
+        wordDeleteJob?.cancel()
+        wordDeleteJob = serviceScope.launch {
+            while (deletePreviousWord()) {
+                delay(WORD_DELETE_REPEAT_MILLIS)
+            }
+        }
+    }
+
+
+    /* Stops the hold-to-delete repeat (backspace released or input view left) */
+    private fun stopWordDelete() {
+        wordDeleteJob?.cancel()
+        wordDeleteJob = null
+    }
+
+
+    /* Deletes the word before the cursor including surplus whitespace, keeping exactly one separator character
+       (space or newline) between the remaining text and the cursor; returns whether anything was deleted */
+    private fun deletePreviousWord(): Boolean {
+        val inputConnection = currentInputConnection ?: return false
+        val before: CharSequence = inputConnection.getTextBeforeCursor(WORD_DELETE_LOOKBACK_CHARS, 0) ?: return false
+        // walk back over the trailing whitespace, the word, then the separator run before the word
+        var index: Int = before.length
+        while (index > 0 && before[index - 1].isWhitespace()) index--
+        while (index > 0 && !before[index - 1].isWhitespace()) index--
+        val wordStart: Int = index
+        while (index > 0 && before[index - 1].isWhitespace()) index--
+        // keep the last separator character so the cursor lands one space after the remaining text;
+        // a word at the very start has no separator — delete everything, no stray leading space
+        val keepUpTo: Int = if (index < wordStart) index + 1 else index
+        val deleteLength: Int = before.length - keepUpTo
+        if (deleteLength <= 0) return false
+        inputConnection.deleteSurroundingText(deleteLength, 0)
+        return true
     }
 
 

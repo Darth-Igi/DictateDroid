@@ -17,6 +17,7 @@ package org.y20k.voxscribe.ui
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.Group
@@ -37,6 +38,7 @@ class InputViewLayoutHolder(context: Context) {
     val recordButton: ExtendedFloatingActionButton
     val settingsButton: MaterialButton
     val keyboardButton: MaterialButton
+    val backspaceButton: ImageButton
     val languageSwitcher: MaterialButtonToggleGroup
     val languageButtonOne: MaterialButton
     val languageButtonTwo: MaterialButton
@@ -56,6 +58,7 @@ class InputViewLayoutHolder(context: Context) {
         recordButton = rootView.findViewById(R.id.record_button)
         settingsButton = rootView.findViewById(R.id.settings_button)
         keyboardButton = rootView.findViewById(R.id.keyboard_button)
+        backspaceButton = rootView.findViewById(R.id.backspace_button)
         languageSwitcher = rootView.findViewById(R.id.language_switcher)
         languageButtonOne = rootView.findViewById(R.id.language_button_one)
         languageButtonTwo = rootView.findViewById(R.id.language_button_two)

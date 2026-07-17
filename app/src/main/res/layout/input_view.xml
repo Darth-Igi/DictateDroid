@@ -118,8 +118,30 @@
         app:icon="@drawable/ic_mic_24"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/keyboard_button"
+        app:layout_constraintHorizontal_bias="0.497"
         app:layout_constraintStart_toEndOf="@+id/settings_button"
-        app:layout_constraintTop_toBottomOf="@+id/status_spinner" />
+        app:layout_constraintTop_toBottomOf="@+id/status_spinner"
+        app:layout_constraintVertical_bias="0.0"
+        app:materialThemeOverlay="@style/ThemeOverlay.Material3Expressive.FloatingActionButton.Primary" />
+
+    <!-- backspace: styled as a soft-keyboard key (flat rounded rect, functional-key color);
+         tap deletes one character, holding deletes word by word -->
+
+    <ImageButton
+        android:id="@+id/backspace_button"
+        android:layout_width="64dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="24dp"
+        android:background="@drawable/backspace_key_background"
+        android:contentDescription="@string/descr_backspace_button"
+        android:elevation="0dp"
+        android:padding="8dp"
+        android:scaleType="center"
+        android:src="@drawable/ic_backspace_24"
+        app:layout_constraintBottom_toBottomOf="@+id/record_button"
+        app:layout_constraintStart_toEndOf="@+id/record_button"
+        app:layout_constraintTop_toTopOf="@+id/record_button"
+        app:tint="?attr/colorOnSecondaryContainer" />
 
     <!-- status band (spinner + text): countdown while recording (P5), "Transcribing…" while busy (P6.3) — centered below the mic -->
 
