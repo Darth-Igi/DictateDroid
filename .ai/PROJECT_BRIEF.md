@@ -126,6 +126,13 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   rejects), plus seds out the foojay plugin from `settings.gradle.kts`;
   `scandelete` drops the unused whisper.cpp `examples`/`bindings`/`models`
   (scanner-tripping blobs). Unlike Trackbook (no native layer).
+- **Deferred F-Droid packaging (noted, not planned):** reproducible builds
+  (`Binaries` + `AllowedAPKSigningKeys` against a published universal signed
+  APK; hard with the native layer — output must byte-match F-Droid's toolchain)
+  and per-ABI split binaries (needs per-ABI `versionCode` offsets in
+  `build.gradle.kts`, currently absent, + `VercodeOperation` + re-release).
+  Both from a future version via a work plan; a green F-Droid-signed build
+  comes first.
 - **SDK / versions:** SDK levels and dependency versions live in
   `app/build.gradle.kts` + `gradle/libs.versions.toml` (single source of truth,
   not duplicated here).
