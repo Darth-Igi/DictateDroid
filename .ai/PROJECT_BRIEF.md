@@ -120,8 +120,12 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   `-DCMAKE_BUILD_TYPE=Release` for the native part — debug-built whisper is
   unusably slow. ABIs via `splits.abi` (`arm64-v8a`, `x86_64`; x86_64 = emulator
   loop), `isUniversalApk = false` → one APK per ABI for direct releases. F-Droid
-  builds a universal APK instead (fdroiddata `prebuild` sed flips `universalApk`),
-  as with Trackbook.
+  builds one APK via the fdroiddata recipe (`org.y20k.voxscribe.yml`): `prebuild`
+  disables the split and pins `abiFilters` to `arm64-v8a`+`x86_64` (a plain
+  `universalApk` flip emits multiple same-`versionCode` APKs → fdroidserver
+  rejects), plus seds out the foojay plugin from `settings.gradle.kts`;
+  `scandelete` drops the unused whisper.cpp `examples`/`bindings`/`models`
+  (scanner-tripping blobs). Unlike Trackbook (no native layer).
 - **SDK / versions:** SDK levels and dependency versions live in
   `app/build.gradle.kts` + `gradle/libs.versions.toml` (single source of truth,
   not duplicated here).
