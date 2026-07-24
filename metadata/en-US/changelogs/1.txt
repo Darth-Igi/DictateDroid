@@ -1,6 +1,6 @@
-# v1.0.0 - Boing Boom Tschak
+v1.0.0 - Boing Boom Tschak
+2026-07-15
 
-**2026-07-15**
 - initial release
 
 Note: Voxscribe is largely "vibe coded" (built with an AI coding assistant) but in small, reviewed steps with y20k oversight at every stage. Every change was read, compiled, and tested before it went in. Details: https://codeberg.org/y20k/voxscribe/src/tag/v1.0.0/.ai/WORK_PLAN.md
