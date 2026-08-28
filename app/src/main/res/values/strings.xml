@@ -65,6 +65,7 @@
     <string name="record_button_label">Hold to talk</string>
     <string name="descr_settings_button">Open Voxscribe settings</string>
     <string name="descr_keyboard_button">Switch to previous keyboard</string>
+    <string name="descr_space_bar_button">Insert a space</string>
     <string name="descr_backspace_button">Delete previous character</string>
     <string name="descr_language_switcher">Recognition language</string>
     <string name="descr_recording">Recording</string>

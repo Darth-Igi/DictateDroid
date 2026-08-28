@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    backspace_key_background.xml
-    Key face of the backspace key: flat rounded rectangle in the functional-key
-    color with a ripple as press feedback. The shape also provides the outline
-    for the key's small elevation shadow.
+    key_background.xml
+    Key face of the space and backspace keys: flat rounded rectangle in the
+    functional-key color with a ripple as press feedback. The shape also provides
+    the outline for the key's small elevation shadow.
 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorControlHighlight">

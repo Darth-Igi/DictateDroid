@@ -38,6 +38,7 @@ class InputViewLayoutHolder(context: Context) {
     val recordButton: ExtendedFloatingActionButton
     val settingsButton: MaterialButton
     val keyboardButton: MaterialButton
+    val spaceBarButton: ImageButton
     val backspaceButton: ImageButton
     val languageSwitcher: MaterialButtonToggleGroup
     val languageButtonOne: MaterialButton
@@ -58,6 +59,7 @@ class InputViewLayoutHolder(context: Context) {
         recordButton = rootView.findViewById(R.id.record_button)
         settingsButton = rootView.findViewById(R.id.settings_button)
         keyboardButton = rootView.findViewById(R.id.keyboard_button)
+        spaceBarButton = rootView.findViewById(R.id.space_bar_button)
         backspaceButton = rootView.findViewById(R.id.backspace_button)
         languageSwitcher = rootView.findViewById(R.id.language_switcher)
         languageButtonOne = rootView.findViewById(R.id.language_button_one)

@@ -119,6 +119,8 @@ class VoiceInputService: InputMethodService () {
         inputViewThemeSignature = currentThemeSignature()
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchBackToKeyboard() }
+        // space: a tap acts like a hardware space key
+        layoutHolder.spaceBarButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_SPACE) }
         // backspace: a tap acts like a hardware backspace, holding deletes word by word until release
         layoutHolder.backspaceButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
         layoutHolder.backspaceButton.setOnLongClickListener {

@@ -106,6 +106,25 @@
 
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
+    <!-- space: styled as a soft-keyboard key (flat rounded rect, functional-key color);
+         lets a transcript be re-spaced after a backspace without leaving the panel -->
+
+    <ImageButton
+        android:id="@+id/space_bar_button"
+        android:layout_width="64dp"
+        android:layout_height="36dp"
+        android:layout_marginEnd="24dp"
+        android:background="@drawable/key_background"
+        android:contentDescription="@string/descr_space_bar_button"
+        android:elevation="0dp"
+        android:padding="8dp"
+        android:scaleType="center"
+        android:src="@drawable/ic_space_bar_24"
+        app:layout_constraintBottom_toBottomOf="@+id/record_button"
+        app:layout_constraintEnd_toStartOf="@+id/record_button"
+        app:layout_constraintTop_toTopOf="@+id/record_button"
+        app:tint="?attr/colorOnSecondaryContainer" />
+
     <!-- record: the dominant, easy-to-reach primary action, centered in the panel -->
 
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -124,15 +143,15 @@
         app:layout_constraintVertical_bias="0.0"
         app:materialThemeOverlay="@style/ThemeOverlay.Material3Expressive.FloatingActionButton.Primary" />
 
-    <!-- backspace: styled as a soft-keyboard key (flat rounded rect, functional-key color);
-         tap deletes one character, holding deletes word by word -->
+    <!-- backspace: mirrors the space key on the other side of the mic (same soft-keyboard
+         styling); tap deletes one character, holding deletes word by word -->
 
     <ImageButton
         android:id="@+id/backspace_button"
         android:layout_width="64dp"
         android:layout_height="36dp"
         android:layout_marginStart="24dp"
-        android:background="@drawable/backspace_key_background"
+        android:background="@drawable/key_background"
         android:contentDescription="@string/descr_backspace_button"
         android:elevation="0dp"
         android:padding="8dp"
