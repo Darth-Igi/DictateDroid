@@ -89,7 +89,11 @@ committed to the focused text field. The only regular UI is a settings screen
 
 - **InputMethodService / method.xml voice subtype** — IME registration; keyboard
   mic buttons hand off to it (verified pattern: FUTO Voice Input, HeliBoard;
-  Gboard never hands off — hardcoded to Google's service).
+  Gboard never hands off — hardcoded to Google's service). The subtype must keep
+  `overridesImplicitlyEnabledSubtype="true"` — a locale-less subtype is otherwise
+  missing from `getEnabledInputMethodSubtypeList()`, so
+  `getShortcutInputMethodsAndSubtypes()` never returns Voxscribe and the mic key
+  stays hidden.
 - **`switchToPreviousInputMethod()`** — return to the normal keyboard
   (Android-14 quirk depends partly on the calling keyboard).
 - **Storage Access Framework** — `ACTION_OPEN_DOCUMENT` +
