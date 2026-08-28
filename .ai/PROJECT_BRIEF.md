@@ -66,7 +66,7 @@ committed to the focused text field. The only regular UI is a settings screen
 |------|------|
 | `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt` | `Application` subclass — init prefs |
 | `app/src/main/java/org/y20k/voxscribe/Keys.kt` | Constants and preference keys |
-| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow, backspace key (tap = character, hold = word-by-word delete) |
+| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow, space key, backspace key (tap = character, hold = word-by-word delete) |
 | `app/src/main/java/org/y20k/voxscribe/MainActivity.kt` | Launcher/entry activity — hosts the settings fragment under a toolbar |
 | `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action, theme + dynamic-colors, setup actions, about |
 | `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` | Transparent trampoline for `RECORD_AUDIO` request from the IME |
@@ -78,7 +78,7 @@ committed to the focused text field. The only regular UI is a settings screen
 | `app/src/main/java/org/y20k/voxscribe/helpers/RecorderHelper.kt` | `AudioRecord` capture, 16 kHz mono float |
 | `app/src/main/java/org/y20k/voxscribe/helpers/AppThemeHelper.kt` | Theme selection + dynamic colors; themed context for the IME panel |
 | `app/src/main/res/xml/method.xml` | IME declaration — voice subtype |
-| `app/src/main/res/layout/input_view.xml` | Control panel layout (mic dominant, backspace key, reserved V2 container) |
+| `app/src/main/res/layout/input_view.xml` | Control panel layout (mic dominant, space + backspace keys, reserved V2 container) |
 | `app/src/main/res/layout/activity_main.xml` | Settings screen shell — toolbar + settings-fragment container |
 | `app/src/main/cpp/CMakeLists.txt` | Native build — pulls in submodule |
 | `app/src/main/cpp/whisper_jni.cpp` | JNI implementation |
