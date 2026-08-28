@@ -2,18 +2,25 @@
 <!--
     method.xml
     Input-method metadata for the VoiceInputService.
-    Declares one voice subtype. The subtype flags (isAuxiliary,
-    supportsSwitchingToNextInputMethod) are the research-backed baseline for a
-    voice IME that a keyboard's mic button can hand off to; final values are
-    tuned against the real handoff round trip in P4.4.
+    Declares one voice subtype. overridesImplicitlyEnabledSubtype forces that
+    subtype into the enabled-subtype list although it carries no user-selected
+    locale - without it getShortcutInputMethodsAndSubtypes() never returns
+    Voxscribe and a keyboard's mic key stays hidden. isAuxiliary and
+    supportsSwitchingToNextInputMethod carry the handoff round trip. Keep the
+    voice subtype first if further subtypes are ever added.
 -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="org.y20k.voxscribe.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
 
+    <!-- imeSubtypeLocale is a fallback, not the fix: it keeps the legacy
+         getLocale() non-empty for keyboards that read it directly. The
+         transcription language is chosen in the settings, not here. -->
     <subtype
         android:label="@string/ime_subtype_label"
         android:imeSubtypeMode="voice"
-        android:isAuxiliary="true" />
+        android:imeSubtypeLocale="en_US"
+        android:isAuxiliary="true"
+        android:overridesImplicitlyEnabledSubtype="true" />
 
 </input-method>
