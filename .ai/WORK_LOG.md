@@ -2,33 +2,40 @@
 
 ## Current state
 
-_Task F (Voxscribe V1) complete_ — all phases P1–P7 done (last: P7.4, styling pass + README + Plain Voice
-cleanup, 2026-07-12). No active coding task. Remaining before release are manual checks only (see Open
-issues): physical-device mic-button handoff (GrapheneOS/OpenBoard), SAF-grant reboot persistence, and a
-re-check of the model download names/hosts.
+_No active coding task._ Voxscribe V1 is released — published on F-Droid since 2026-08-08
+(versionCode 2 / versionName 1.0.1). Everything since has been quick fixes without a work plan:
+the launcher-icon recolour, the `method.xml` subtype fix that made keyboards' mic keys find
+Voxscribe, and a space key on the input panel. Those last two are committed but unreleased and
+still owe a changelog entry (see Open issues).
 
 ## Open issues
 
-- **Physical-device test (manual):** mic-button handoff and round trip on
-  GrapheneOS with OpenBoard (P4.4) — emulator verification uses HeliBoard;
-  OpenBoard is unmaintained, behavior may differ.
-- **Android 14 switch-back quirk:** `switchToPreviousInputMethod()` from a
-  voice IME can fail depending on how the calling keyboard switched to it
-  (florisboard#2684). Verify during P4.3/P4.4; fallback is tuning subtype
-  flags, not custom switching logic.
-- **Input-view layout polish:** `input_view.xml` margins/placement are rough;
-  user will hand-tune directly in Android Studio (part of the P7.4 styling pass).
-- **Model recommendation may age:** download guidance (P2.3) names
-  `ggerganov/whisper.cpp` on Hugging Face and specific q5_1 files — re-check
-  before release that these are still the canonical hosts/names.
-- **Reboot persistence of the SAF grant** (P3.1): one manual reboot check.
-- **AGP vs compileSdk minor mismatch (harmless warning):** `app/build.gradle.kts`
-  sets compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was
-  tested only up to 37.0. Silence by dropping `minorApiLevel = 1` (→ 37.0) or
-  bumping AGP when a tested version exists.
-- **`androidx.preference` frozen at 1.2.1 (maintenance mode):** only critical fixes
-  promised; if a future Android release breaks it, options are limited (hand-rolled
-  Views settings, or Compose). Low risk for a static screen.
+- **Changelog owed at the next release:** two user-visible changes are committed but unreleased —
+  the space key on the input panel (`06623e8`) and the mic-key fix (`115511b`). Next file is
+  `metadata/en-US/changelogs/3.txt` (plain text, max 500 chars; `1.txt` and `2.txt` exist, current
+  versionCode is 2).
+- **Input-panel keys are not constrained to the parent:** in `input_view.xml`, `space_bar_button`
+  and `backspace_button` hang off `record_button` only — which is `wrap_content` around the
+  "Hold to talk" label. A longer translated label or a narrow screen pushes both keys outward with
+  nothing to stop them clipping.
+- **Ten dead launcher webps:** `mipmap-{m,h,x,xx,xxx}dpi/ic_launcher{,_round}.webp` are unreachable
+  at `minSdk 29` (the manifest always resolves to `mipmap-anydpi-v26`) and still carry the old red.
+  `res/mipmap-anydpi/` is an empty leftover directory.
+- **Dangling comment:** `app/build.gradle.kts:39` points at "androidComponents below for the per-ABI
+  versionCode" — no such block exists. The per-ABI versionCodes really are absent; they would be
+  needed for F-Droid per-ABI split binaries.
+- **Android 14 switch-back quirk:** `switchToPreviousInputMethod()` from a voice IME can fail
+  depending on how the calling keyboard switched to it (florisboard#2684). Not observed in use;
+  the fallback is tuning subtype flags, not custom switching logic.
+- **Model recommendation may age:** the download guidance (P2.3) names `ggerganov/whisper.cpp` on
+  Hugging Face and specific q5_1 files — worth re-checking periodically that these are still the
+  canonical hosts and names.
+- **AGP vs compileSdk minor mismatch (harmless warning):** `app/build.gradle.kts` sets compileSdk
+  37.1 (`release(37) { minorApiLevel = 1 }`) but AGP 9.2.1 was tested only up to 37.0. Silence by
+  dropping `minorApiLevel = 1` (→ 37.0) or bumping AGP when a tested version exists.
+- **`androidx.preference` frozen at 1.2.1 (maintenance mode):** only critical fixes promised; if a
+  future Android release breaks it, options are limited (hand-rolled Views settings, or Compose).
+  Low risk for a static screen.
 - **Empty "test" model loads then returns null silently (P7.3 crash guard):** after the
   `whisper_full` try/catch, a magic-valid but tensor-less model (whisper's "empty model
   for testing" path) loads OK and returns null on every utterance — no crash, but also no
@@ -37,6 +44,22 @@ re-check of the model download names/hosts.
 
 ## Decisions
 
+- 2026-08-29 — **Closed tasks are deleted from `.ai/WORK_PLAN.md` and `.ai/WORK_LOG.md`, not kept
+  in them.** Why: git history holds them in full (`git show 6cb39f0:.ai/WORK_PLAN.md` and
+  `…:.ai/WORK_LOG.md` for the V1 task), while these files are read at the start of every planning
+  session — 999 lines of closed-task detail is context cost with no reader. Live state (Current
+  state, Open issues, Decisions) always stays; only History and the plan Archive are emptied.
+- 2026-08-29 — **The 30-second recording cap is a product choice, and the comment explaining it at
+  `Keys.kt:52` is factually wrong — deliberately left unchanged.** whisper.cpp already chunks
+  internally (`whisper_full_with_state` slides a 30 s window across the full mel buffer), so
+  "longer input would need chunking" is false. The real limits are push-to-talk ergonomics, the
+  indeterminate "Transcribing…" spinner, and buffering ~320 KB/s of audio in an IME process.
+  Don't "fix" the comment on sight.
+- 2026-08-29 — **The space key sends `KEYCODE_SPACE` via `sendDownUpKeyEvents`, not
+  `commitText(" ", 1)`.** Why: a key event passes through the editor's own key handling, so a space
+  accepts an autocomplete suggestion in a URL bar or commits a recipient chip in a mail field
+  exactly as a hardware space bar does; it also mirrors the backspace key beside it. `commitText`
+  would always insert a literal space and bypass all of that.
 - 2026-07-12 — **Panel model-warning tap stays `openSettings()` — no scroll-to-preference (Won't fix).**
   The settings screen already shows its own pinned model-warning banner, so the user lands on the problem
   regardless of scroll position; a true scroll/focus-to-preference isn't worth the extra
