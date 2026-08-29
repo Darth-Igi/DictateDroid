@@ -40,6 +40,11 @@ class InputViewLayoutHolder(context: Context) {
     val keyboardButton: MaterialButton
     val spaceBarButton: ImageButton
     val backspaceButton: ImageButton
+    val punctuationRow: LinearLayout
+    val punctuationCommaKey: TextView
+    val punctuationPeriodKey: TextView
+    val punctuationQuestionKey: TextView
+    val punctuationExclamationKey: TextView
     val languageSwitcher: MaterialButtonToggleGroup
     val languageButtonOne: MaterialButton
     val languageButtonTwo: MaterialButton
@@ -61,6 +66,11 @@ class InputViewLayoutHolder(context: Context) {
         keyboardButton = rootView.findViewById(R.id.keyboard_button)
         spaceBarButton = rootView.findViewById(R.id.space_bar_button)
         backspaceButton = rootView.findViewById(R.id.backspace_button)
+        punctuationRow = rootView.findViewById(R.id.punctuation_row)
+        punctuationCommaKey = rootView.findViewById(R.id.punctuation_comma_key)
+        punctuationPeriodKey = rootView.findViewById(R.id.punctuation_period_key)
+        punctuationQuestionKey = rootView.findViewById(R.id.punctuation_question_key)
+        punctuationExclamationKey = rootView.findViewById(R.id.punctuation_exclamation_key)
         languageSwitcher = rootView.findViewById(R.id.language_switcher)
         languageButtonOne = rootView.findViewById(R.id.language_button_one)
         languageButtonTwo = rootView.findViewById(R.id.language_button_two)

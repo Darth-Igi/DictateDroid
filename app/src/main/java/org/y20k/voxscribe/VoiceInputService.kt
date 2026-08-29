@@ -121,6 +121,19 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.keyboardButton.setOnClickListener { switchBackToKeyboard() }
         // space: a tap acts like a hardware space key
         layoutHolder.spaceBarButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_SPACE) }
+        // holding space opens the punctuation popup; returning true also swallows the pending click,
+        // so a hold never types a space on release — only a plain tap does
+        layoutHolder.spaceBarButton.setOnLongClickListener {
+            showPunctuationRow()
+            true
+        }
+        // watch only for the release that ends a hold — not consuming keeps the key's own touch handling intact
+        layoutHolder.spaceBarButton.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hidePunctuationRow()
+            }
+            false
+        }
         // backspace: a tap acts like a hardware backspace, holding deletes word by word until release
         layoutHolder.backspaceButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
         layoutHolder.backspaceButton.setOnLongClickListener {
@@ -202,6 +215,7 @@ class VoiceInputService: InputMethodService () {
         abandonRecording()
         transcriptionJob?.cancel()
         stopWordDelete()
+        hidePunctuationRow()
         hideNoSpeechFeedback()
     }
 
@@ -435,6 +449,19 @@ class VoiceInputService: InputMethodService () {
         noSpeechJob?.cancel()
         noSpeechJob = null
         if (::layoutHolder.isInitialized) layoutHolder.noSpeechText.visibility = View.GONE
+    }
+
+
+    /* Shows the punctuation popup above the space key (space held down) */
+    private fun showPunctuationRow() {
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.punctuationRow.visibility = View.VISIBLE
+    }
+
+
+    /* Hides the punctuation popup (space released or input view left) */
+    private fun hidePunctuationRow() {
+        if (::layoutHolder.isInitialized) layoutHolder.punctuationRow.visibility = View.GONE
     }
 
 
