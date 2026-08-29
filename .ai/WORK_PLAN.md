@@ -110,20 +110,24 @@ without adding review value.
           independently clickable.
         - Release from any position hides the popup and clears the highlight.
 
-- [ ] **P1.4 — Commit on release, swallowing one preceding space**
+- [x] **P1.4 — Commit on release, swallowing one preceding space**
     - Depends: P1.3
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
-        - `app/src/main/java/org/y20k/voxscribe/Keys.kt`
+        - `app/src/main/res/values/strings.xml` (replaced `Keys.kt`, see the last criterion)
     - Acceptance criteria:
         - Releasing over a highlighted key commits that character with `commitText` — all
           four alike, no key events (see Notes: `?` and `!` have no keycodes).
-        - Exactly one space immediately before the cursor is deleted first, so a dictated
-          `hello ` becomes `hello.`; with no preceding space nothing is deleted, and a
-          newline or an empty field is left alone.
+        - Exactly one space immediately before the cursor is deleted first and one is left
+          after the character, so a dictated `hello ` becomes `hello. ` and the next
+          dictation does not run into the mark; with no preceding space nothing is deleted,
+          and a newline or an empty field is left alone.
         - Releasing with no key highlighted commits nothing and types no space, unchanged
           from P1.2.
-        - The four characters are defined once, in `Keys.kt`.
+        - The four characters are defined once, in `strings.xml` — corrected from `Keys.kt`,
+          which P1.1 had already overtaken: the strings are translatable, so a second
+          definition could commit a character the key does not show. The commit reads
+          `selectedPunctuationKey.text`.
 
 ## Archive
 

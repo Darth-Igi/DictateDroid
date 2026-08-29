@@ -2,18 +2,23 @@
 
 ## Current state
 
-Task **F — punctuation popup on the space key** is in progress: phase P1, iterations **P1.1, P1.2 and
-P1.3 done**, next up **P1.4**. Voxscribe V1 is released — published on F-Droid since 2026-08-08 (versionCode 2 /
-versionName 1.0.1). Three quick fixes since then are committed but unreleased: the launcher-icon
-recolour, the `method.xml` subtype fix that made keyboards' mic keys find Voxscribe, and the space
-key on the input panel. The last two still owe a changelog entry (see Open issues).
+Task **F — punctuation popup on the space key** is **complete** — phase P1, all four iterations done
+and verified on device. Not yet closed out: by the 2026-08-29 decision below, a closed task's sections
+are deleted from this file and from `.ai/WORK_PLAN.md` rather than archived. **Release 1.0.2 /
+versionCode 3 is being prepared** (bumped in `app/build.gradle.kts`); it carries the punctuation popup
+plus three earlier unreleased quick fixes — the launcher-icon recolour, the `method.xml` subtype fix
+that made keyboards' mic keys find Voxscribe, and the space key on the input panel. The changelog is
+still unwritten (see Open issues). Voxscribe has been on F-Droid since 2026-08-08.
 
 ## Open issues
 
-- **Changelog owed at the next release:** two user-visible changes are committed but unreleased —
-  the space key on the input panel (`06623e8`) and the mic-key fix (`115511b`). Next file is
-  `metadata/en-US/changelogs/3.txt` (plain text, max 500 chars; `1.txt` and `2.txt` exist, current
-  versionCode is 2).
+- **Changelog owed for 1.0.2:** `metadata/en-US/changelogs/3.txt` is unwritten (plain text, max
+  500 chars; `1.txt` and `2.txt` set the format — `vX.Y.Z - <codename>`, date, bullets). Four
+  user-visible changes since 1.0.1: the punctuation popup on the space key, the space key itself
+  (`06623e8`), the mic-key fix (`115511b`), and the launcher-icon recolour (`324e870`).
+- **The punctuation popup has no TalkBack equivalent.** The keys are reachable in the panel, but the
+  slide gesture that selects one is not. Accepted at planning time — HeliBoard carries a whole
+  `PopupKeysKeyboardAccessibilityDelegate` for this and matching it is out of proportion.
 - **Input-panel keys are not constrained to the parent:** in `input_view.xml`, `space_bar_button`
   and `backspace_button` hang off `record_button` only — which is `wrap_content` around the
   "Hold to talk" label. A longer translated label or a narrow screen pushes both keys outward with
@@ -106,6 +111,41 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-08-29 — Phase P1 complete
+- Outcome: done
+- Summary: holding the space key opens a punctuation popup; sliding highlights a key and releasing
+  commits `,` `.` `?` or `!`, swallowing one preceding space and leaving one behind. Releasing with
+  nothing selected types nothing.
+- Open issues carried forward: the panel keys are still not constrained to the parent, and the popup
+  row inherits it (it is aligned to the space key); the slide gesture has no TalkBack equivalent,
+  accepted at planning time.
+
+
+### 2026-08-29 — P1.4 — Commit on release, swallowing one preceding space
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+    - `app/src/main/res/values/strings.xml` (comment only — it replaces `Keys.kt` in the plan, below)
+- Notes:
+    - **The plan's last criterion was wrong and was corrected in place: the four characters live in
+      `strings.xml`, not `Keys.kt`.** P1.1 had already defined them once, as translatable strings.
+      `Keys.kt` constants would have been a second definition that can drift — a Greek user would see
+      `;` on the key and get `?` in the field. The commit takes the character from
+      `selectedPunctuationKey.text` instead, so the label and the committed character are one and the
+      same. **`Keys.kt` was never touched.**
+    - **A trailing space was added in a fix-up round.** The first build swallowed the preceding space
+      but left none behind, so the next dictation ran into the mark (`hello.world`). The commit is now
+      `commitText("${key.text} ", 1)`, the convention `commitTranscript` already follows. The panel now
+      has one invariant: **swallow one space before, always leave one after.** The plan's example was
+      corrected from `hello.` to `hello. `.
+    - `ACTION_UP` and `ACTION_CANCEL` are separate branches; only `UP` commits. A cancelled gesture was
+      taken away rather than finished — the abandoned-popup case.
+    - The space test is `before[0] == ' '`, not `isWhitespace()`. That is what leaves a newline (and an
+      empty field) alone.
+    - `beginBatchEdit`/`endBatchEdit` wrap the delete and the insert. New to this repo: a compound edit
+      should reach the editor as one.
+
 
 ### 2026-08-29 — P1.3 — Slide to highlight the key under the finger
 - Outcome: done
