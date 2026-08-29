@@ -6,14 +6,14 @@
 
 Holding the space key on the input panel opens a small popup offering `,` `.` `?` `!`,
 the way a normal soft keyboard offers accents on a long-pressed letter. Sliding onto a
-character highlights it; releasing commits it. Releasing without a selection still types
-a space, so the existing tap behaviour is unchanged.
+character highlights it; releasing commits it. Releasing without a selection does nothing —
+a hold can be abandoned empty-handed. A plain tap on the key still types a space, unchanged.
 
 ### Phases
 
 | Phase | Name | Description | Depends on |
 |-------|------|-------------|------------|
-| P1 | Space-key punctuation popup | An overlay row of `,` `.` `?` `!` inside the input view, hidden behind a ConstraintLayout `Group`, revealed while the space key is held, highlighted by sliding, committed on release. Releasing without a selection still types a space. | — |
+| P1 | Space-key punctuation popup | An overlay row of `,` `.` `?` `!` inside the input view, hidden behind a ConstraintLayout `Group`, revealed while the space key is held, highlighted by sliding, committed on release. Releasing without a selection does nothing; a plain tap still types a space. | — |
 
 One phase: the whole feature is 3–4 iterations, and splitting it would add gates
 without adding review value.
@@ -41,11 +41,18 @@ without adding review value.
   key, which is constrained only to `record_button` — itself `wrap_content` around the
   "Hold to talk" label — and not to the parent (see Open issues). A longer translated
   label or a narrow screen moves the popup with it. Noted, not in scope here.
+- **A hold that commits nothing types nothing.** Decided 2026-08-29, changing the original
+  "releasing without a selection still types a space": an abandoned popup should leave the text
+  untouched, the way lifting off a soft keyboard's accent popup does. It also removes the only
+  reason the space key needed to own its whole gesture — `View.onTouchEvent` skips `performClick()`
+  once a long-click has fired, so hold-and-release is silent for free, and the click listener keeps
+  handling plain taps.
 - **Touch wiring has in-repo precedent.** The space key currently has only a click
-  listener; hold-slide-release needs an `OnTouchListener` that consumes the gesture. The
-  record button is the pattern to follow (drives `isPressed` by hand, calls
-  `performClick()` for accessibility); backspace's hold-then-release is the precedent
-  for the release path.
+  listener; hold-slide-release needs a long-click listener to open the popup plus a
+  non-consuming `OnTouchListener` for the release, exactly as backspace does at
+  `VoiceInputService.kt:126-136`. The record button remains the pattern to copy only if the
+  gesture ever has to be owned outright (drives `isPressed` by hand, calls `performClick()`
+  for accessibility).
 - **Accessibility gap, accepted.** The overlay sits in the panel, so TalkBack can reach
   the keys, but a slide gesture has no TalkBack equivalent. HeliBoard carries a whole
   `PopupKeysKeyboardAccessibilityDelegate` for this; matching it is out of proportion.
@@ -55,7 +62,7 @@ without adding review value.
 
 #### Phase P1 — Space-key punctuation popup
 
-- [ ] **P1.1 — Punctuation row in the input view, hidden behind a Group**
+- [x] **P1.1 — Punctuation row in the input view, hidden behind a Group**
     - Allowed files:
         - `app/src/main/res/layout/input_view.xml`
         - `app/src/main/res/drawable/popup_key_panel_background.xml` (new)
@@ -73,17 +80,18 @@ without adding review value.
           `strings.xml`.
         - App compiles and the running panel is visually identical to before.
 
-- [ ] **P1.2 — Show the popup on hold, hide it on release**
+- [x] **P1.2 — Show the popup on hold, hide it on release**
     - Depends: P1.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt`
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
     - Acceptance criteria:
-        - The layout holder exposes the group and the four keys by id.
-        - A long-press on the space key makes the group visible; `ACTION_UP` or
+        - The layout holder exposes the punctuation row and the four keys by id.
+        - A long-press on the space key makes the row visible; `ACTION_UP` or
           `ACTION_CANCEL` hides it again.
         - A plain tap on the space key still types a space, exactly as before.
-        - The group is hidden in `onFinishInputView` and on a theme-triggered input-view
+        - A hold that reveals the row types no space when released.
+        - The row is hidden in `onFinishInputView` and on a theme-triggered input-view
           rebuild, so it can never be left showing.
         - Nothing is committed from the popup yet.
 
@@ -111,7 +119,8 @@ without adding review value.
         - Exactly one space immediately before the cursor is deleted first, so a dictated
           `hello ` becomes `hello.`; with no preceding space nothing is deleted, and a
           newline or an empty field is left alone.
-        - Releasing with no key highlighted types a space, unchanged from P1.2.
+        - Releasing with no key highlighted commits nothing and types no space, unchanged
+          from P1.2.
         - The four characters are defined once, in `Keys.kt`.
 
 ## Archive

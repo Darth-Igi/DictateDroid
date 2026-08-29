@@ -2,11 +2,11 @@
 
 ## Current state
 
-_No active coding task._ Voxscribe V1 is released — published on F-Droid since 2026-08-08
-(versionCode 2 / versionName 1.0.1). Everything since has been quick fixes without a work plan:
-the launcher-icon recolour, the `method.xml` subtype fix that made keyboards' mic keys find
-Voxscribe, and a space key on the input panel. Those last two are committed but unreleased and
-still owe a changelog entry (see Open issues).
+Task **F — punctuation popup on the space key** is in progress: phase P1, iterations **P1.1 and
+P1.2 done**, next up **P1.3**. Voxscribe V1 is released — published on F-Droid since 2026-08-08 (versionCode 2 /
+versionName 1.0.1). Three quick fixes since then are committed but unreleased: the launcher-icon
+recolour, the `method.xml` subtype fix that made keyboards' mic keys find Voxscribe, and the space
+key on the input panel. The last two still owe a changelog entry (see Open issues).
 
 ## Open issues
 
@@ -107,4 +107,52 @@ Newest first.
 - Notes: decisions, issues, things to watch next time.
 -->
 
-_None yet._
+### 2026-08-29 — P1.2 — Show the popup on hold, hide it on release
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt`
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+    - `.ai/WORK_PLAN.md` (behaviour change, see below)
+- Notes:
+    - **Behaviour changed mid-iteration, plan updated to match: a hold that commits nothing types
+      nothing** (the plan previously said releasing without a selection still types a space).
+      y20k's call — an abandoned popup should leave the text untouched.
+    - **That change is what makes the cheap mechanism correct.** Space now uses the backspace idiom
+      — `setOnLongClickListener` to show, plus a non-consuming `setOnTouchListener` watching
+      `ACTION_UP`/`ACTION_CANCEL` to hide — rather than a consuming listener owning the whole
+      gesture like `record_button`. Returning `true` from the long-click sets View's
+      `mHasPerformedLongPress`, which makes `onTouchEvent` skip `performClick()` on release, so
+      hold-and-release is silent for free and the click listener still handles plain taps.
+      **Verified on device: no space on release.**
+    - **The theme-rebuild criterion needs no code.** `onCreateInputView` builds a fresh
+      `InputViewLayoutHolder`, so a rebuilt row inflates `gone`.
+    - The long-press haptic is free — `View.performLongClick` fires `HapticFeedbackConstants.LONG_PRESS`
+      when the listener returns `true`.
+    - The four keys are exposed as named vals, not a `List<TextView>`, matching
+      `languageButtonOne`/`languageButtonTwo`. P1.3 builds its own list for hit-testing.
+    - Plan's "Touch wiring has in-repo precedent" note was corrected: it still pointed at
+      `record_button` as the pattern to follow, which this iteration did not use.
+
+
+### 2026-08-29 — P1.1 — Punctuation row in the input view
+- Outcome: done
+- Files changed:
+    - `app/src/main/res/layout/input_view.xml`
+    - `app/src/main/res/drawable/popup_key_panel_background.xml` (new)
+    - `app/src/main/res/values/strings.xml`
+- Notes:
+    - **No `Group`.** The row is a `LinearLayout` carrying `popup_key_panel_background` and its own
+      4dp padding, so visibility flips on the row itself and a `Group` around a single child would
+      be ceremony. P1.2's criterion "exposes the group" therefore reads as "exposes the row".
+    - **Consequence for P1.3:** the keys sit in the row's coordinate space, not the root's, so
+      hit-testing a touch that arrives on the space key needs `row.left + key.left`.
+    - **The row is left-aligned to the space key, not centred on it.** Centred, a ~176dp row against
+      a 64dp key whose centre sits ~50dp from the panel's start edge clips off the left on a 360dp
+      screen in English — the base case, not a long-translation edge case. The row still moves with
+      the space key, so the known parent-constraint weakness is unchanged, just not amplified.
+    - Keys are plain `TextView`s, not `MaterialButton`/`Button` — matches the ImageButton-over-
+      MaterialButton call made for the backspace key, and P1.3 makes them non-clickable, so a button
+      accessibility role would be a lie. Each carries a content description.
+    - The four characters are translatable strings: `?` is `;` in Greek and `؟` in Arabic.
+    - Panel radius 12dp = key radius 8dp + row padding 4dp (concentric corners). Coupled — change
+      the padding and the radius has to move with it.
