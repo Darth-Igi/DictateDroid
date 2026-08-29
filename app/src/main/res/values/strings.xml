@@ -73,4 +73,14 @@
     <string name="input_view_permission_denied">Microphone access needed. Tap to grant.</string>
     <string name="input_view_transcribing">Transcribing…</string>
     <string name="input_view_no_speech">Nothing recognized</string>
+
+    <!-- input view: punctuation popup on the space key -->
+    <string name="punctuation_key_comma">,</string>
+    <string name="punctuation_key_period">.</string>
+    <string name="punctuation_key_question">?</string>
+    <string name="punctuation_key_exclamation">!</string>
+    <string name="descr_punctuation_key_comma">Insert a comma</string>
+    <string name="descr_punctuation_key_period">Insert a period</string>
+    <string name="descr_punctuation_key_question">Insert a question mark</string>
+    <string name="descr_punctuation_key_exclamation">Insert an exclamation mark</string>
 </resources>

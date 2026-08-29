@@ -3,8 +3,9 @@
     input_view.xml
     Voxscribe IME input panel. All controls are present; several start `gone` and
     are shown/wired in later iterations (recording indicator + countdown → P5,
-    language switcher → P7.1, model warning → P7.2). InputViewLayoutHolder inflates
-    this and wires the views by id (no ViewBinding).
+    language switcher → P7.1, model warning → P7.2, punctuation row → the space-key
+    popup task). InputViewLayoutHolder inflates this and wires the views by id
+    (no ViewBinding).
     Fixed keyboard-like height; landscape tuning is part of the P7.4 styling pass.
 -->
 <androidx.constraintlayout.widget.ConstraintLayout
@@ -219,6 +220,74 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- punctuation popup: revealed while the space key is held, so it is declared last and
+         draws over the language switcher and the status band; the keys are not clickable in
+         their own right - the space key keeps the touch for the whole gesture -->
+
+    <LinearLayout
+        android:id="@+id/punctuation_row"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/popup_key_panel_background"
+        android:elevation="4dp"
+        android:orientation="horizontal"
+        android:padding="4dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@+id/space_bar_button"
+        app:layout_constraintStart_toStartOf="@+id/space_bar_button"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/punctuation_comma_key"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/key_background"
+            android:contentDescription="@string/descr_punctuation_key_comma"
+            android:gravity="center"
+            android:text="@string/punctuation_key_comma"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSecondaryContainer" />
+
+        <TextView
+            android:id="@+id/punctuation_period_key"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/key_background"
+            android:contentDescription="@string/descr_punctuation_key_period"
+            android:gravity="center"
+            android:text="@string/punctuation_key_period"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSecondaryContainer" />
+
+        <TextView
+            android:id="@+id/punctuation_question_key"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/key_background"
+            android:contentDescription="@string/descr_punctuation_key_question"
+            android:gravity="center"
+            android:text="@string/punctuation_key_question"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSecondaryContainer" />
+
+        <TextView
+            android:id="@+id/punctuation_exclamation_key"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/key_background"
+            android:contentDescription="@string/descr_punctuation_key_exclamation"
+            android:gravity="center"
+            android:text="@string/punctuation_key_exclamation"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnSecondaryContainer" />
+
+    </LinearLayout>
 
     <androidx.constraintlayout.widget.Group
         android:id="@+id/status_group"

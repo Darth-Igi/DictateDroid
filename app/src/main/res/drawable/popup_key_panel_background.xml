@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    popup_key_panel_background.xml
+    Panel behind the punctuation popup row: rounded rectangle a tone above the
+    input panel, so the row reads as lifted off it rather than painted on it. The
+    shape also provides the outline for the row's elevation shadow. The panel is
+    not touchable itself, so unlike key_background it carries no ripple.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="12dp" />
+    <solid android:color="?attr/colorSurfaceContainerHighest" />
+</shape>
