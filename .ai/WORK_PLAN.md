@@ -53,7 +53,66 @@ without adding review value.
 
 ### Iterations
 
-_Not yet planned._
+#### Phase P1 — Space-key punctuation popup
+
+- [ ] **P1.1 — Punctuation row in the input view, hidden behind a Group**
+    - Allowed files:
+        - `app/src/main/res/layout/input_view.xml`
+        - `app/src/main/res/drawable/popup_key_panel_background.xml` (new)
+        - `app/src/main/res/values/strings.xml`
+    - Acceptance criteria:
+        - Four keys `,` `.` `?` `!` sit in a horizontal row above `space_bar_button`,
+          styled like the existing keys (reusing `key_background.xml`) on a panel
+          background that visually lifts the row off the panel.
+        - The row is declared after the existing controls, so it draws on top of the
+          language switcher and status band and is not clipped by them.
+        - A ConstraintLayout `Group` (`punctuation_group`, following the `status_group`
+          idiom) holds the row's ids and is `gone`; `tools:visibility="visible"` shows it
+          in the layout preview.
+        - Each key carries a content description; no hardcoded display strings outside
+          `strings.xml`.
+        - App compiles and the running panel is visually identical to before.
+
+- [ ] **P1.2 — Show the popup on hold, hide it on release**
+    - Depends: P1.1
+    - Allowed files:
+        - `app/src/main/java/org/y20k/voxscribe/ui/InputViewLayoutHolder.kt`
+        - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+    - Acceptance criteria:
+        - The layout holder exposes the group and the four keys by id.
+        - A long-press on the space key makes the group visible; `ACTION_UP` or
+          `ACTION_CANCEL` hides it again.
+        - A plain tap on the space key still types a space, exactly as before.
+        - The group is hidden in `onFinishInputView` and on a theme-triggered input-view
+          rebuild, so it can never be left showing.
+        - Nothing is committed from the popup yet.
+
+- [ ] **P1.3 — Slide to highlight the key under the finger**
+    - Depends: P1.2
+    - Allowed files:
+        - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+    - Acceptance criteria:
+        - While the popup is showing, moving the finger over a key marks it as the
+          selection and shows its pressed state; at most one key is highlighted at a time.
+        - Moving off the row clears the selection without hiding the popup; moving back
+          re-selects.
+        - The space key keeps the touch for the whole gesture — the popup keys are not
+          independently clickable.
+        - Release from any position hides the popup and clears the highlight.
+
+- [ ] **P1.4 — Commit on release, swallowing one preceding space**
+    - Depends: P1.3
+    - Allowed files:
+        - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+        - `app/src/main/java/org/y20k/voxscribe/Keys.kt`
+    - Acceptance criteria:
+        - Releasing over a highlighted key commits that character with `commitText` — all
+          four alike, no key events (see Notes: `?` and `!` have no keycodes).
+        - Exactly one space immediately before the cursor is deleted first, so a dictated
+          `hello ` becomes `hello.`; with no preceding space nothing is deleted, and a
+          newline or an empty field is left alone.
+        - Releasing with no key highlighted types a space, unchanged from P1.2.
+        - The four characters are defined once, in `Keys.kt`.
 
 ## Archive
 
