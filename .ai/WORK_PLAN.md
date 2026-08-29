@@ -95,10 +95,12 @@ without adding review value.
           rebuild, so it can never be left showing.
         - Nothing is committed from the popup yet.
 
-- [ ] **P1.3 — Slide to highlight the key under the finger**
+- [x] **P1.3 — Slide to highlight the key under the finger**
     - Depends: P1.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+        - `app/src/main/res/drawable/key_background.xml` (added mid-iteration, approved: the
+          ripple alone read too faint to track a sliding finger)
     - Acceptance criteria:
         - While the popup is showing, moving the finger over a key marks it as the
           selection and shows its pressed state; at most one key is highlighted at a time.

@@ -2,8 +2,8 @@
 
 ## Current state
 
-Task **F — punctuation popup on the space key** is in progress: phase P1, iterations **P1.1 and
-P1.2 done**, next up **P1.3**. Voxscribe V1 is released — published on F-Droid since 2026-08-08 (versionCode 2 /
+Task **F — punctuation popup on the space key** is in progress: phase P1, iterations **P1.1, P1.2 and
+P1.3 done**, next up **P1.4**. Voxscribe V1 is released — published on F-Droid since 2026-08-08 (versionCode 2 /
 versionName 1.0.1). Three quick fixes since then are committed but unreleased: the launcher-icon
 recolour, the `method.xml` subtype fix that made keyboards' mic keys find Voxscribe, and the space
 key on the input panel. The last two still owe a changelog entry (see Open issues).
@@ -106,6 +106,47 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-08-29 — P1.3 — Slide to highlight the key under the finger
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+    - `app/src/main/res/drawable/key_background.xml` (scope extension, see below)
+- Notes:
+    - **No new touch wiring was needed.** `ImageButton.onTouchEvent` consumes the `ACTION_DOWN`, so
+      the space key captures the gesture and the existing non-consuming `setOnTouchListener` keeps
+      receiving every `ACTION_MOVE`, including well outside the key's own bounds. Only a branch was
+      added.
+    - **Coordinate conversion:** the row and the space key are siblings under the root
+      `ConstraintLayout`, so the touch point converts as `event.x + spaceBarButton.left - row.left`
+      — and the keys are laid out in the *row's* space, so their `left`/`right` are row-relative.
+      Comparing a raw `event.x` against `key.left` would be wrong by the row's offset.
+    - **Hit band, both choices deliberate (y20k picked them before any code was written):**
+      vertically the band runs from the row's top down to the space key's **top edge**, not the
+      row's bottom, so sliding across the 8dp gap between them does not flash the selection off;
+      horizontally the **nearest key by centre** wins inside the band, so the 2dp margins and the
+      row's padding are not dead zones. Outside the row's width, or above it, nothing is selected.
+    - The keys are cached once per input view as `punctuationKeys` (row order) rather than built per
+      move — `ACTION_MOVE` is a hot path at display rate. This is the list P1.2 anticipated.
+    - The popup keys are plain `TextView`s and not clickable, so the highlight is `isPressed` driven
+      by hand, the way `record_button` drives its own. No hotspot is set: the fill covers the whole
+      key, so a centred ripple is fine.
+    - **SCOPE EXTENSION, approved mid-iteration: `key_background.xml` gained a `state_pressed`
+      fill.** The criterion "shows its pressed state" was met but read too faint on device, for two
+      reasons — `colorControlHighlight` is a low-alpha wash over `colorSurfaceVariant`, and a ripple
+      fades in over its enter animation, so a sliding finger leaves before it peaks. A `<selector>`
+      inside the ripple's content item now paints the pressed face `?attr/colorSecondaryContainer`
+      with no animation. That colour is the pair of the glyphs' existing
+      `colorOnSecondaryContainer`, and is defined in both themes and all four contrast overlays, so
+      dynamic colours still follow. The `StateListDrawable` passes the outline through, so the key's
+      elevation shadow is unchanged.
+    - **The drawable is shared, so the space and backspace keys now press harder too** — chosen over
+      a separate `popup_key_background.xml` (which would have meant two near-identical drawables and
+      a second file in scope). It reads as an improvement on a small key; if it ever needs undoing,
+      splitting the drawable is the fallback.
+    - **For P1.4:** `hidePunctuationRow()` now clears the selection, so the `ACTION_UP` branch must
+      read `selectedPunctuationKey` **before** calling it.
+
 
 ### 2026-08-29 — P1.2 — Show the popup on hold, hide it on release
 - Outcome: done
