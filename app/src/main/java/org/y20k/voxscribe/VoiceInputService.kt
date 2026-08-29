@@ -148,7 +148,13 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.spaceBarButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> selectPunctuationKey(punctuationKeyAt(view, event))
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hidePunctuationRow()
+                // the selection has to be read before hiding — hidePunctuationRow clears it
+                MotionEvent.ACTION_UP -> {
+                    commitPunctuation(selectedPunctuationKey)
+                    hidePunctuationRow()
+                }
+                // a cancelled gesture was taken away rather than finished: abandon it, commit nothing
+                MotionEvent.ACTION_CANCEL -> hidePunctuationRow()
             }
             false
         }
@@ -507,6 +513,25 @@ class VoiceInputService: InputMethodService () {
         selectedPunctuationKey?.isPressed = false
         key?.isPressed = true
         selectedPunctuationKey = key
+    }
+
+
+    /* Commits the selected key's character, swallowing one space before the cursor and leaving one
+       after it, so a dictated "hello " becomes "hello. " and the next dictation does not run into the
+       mark — the same trailing-space convention commitTranscript follows. The character is taken from
+       the key itself, so what the popup shows and what lands in the field can never disagree. Without
+       a selection nothing is committed. */
+    private fun commitPunctuation(key: TextView?) {
+        if (key == null) return
+        val inputConnection = currentInputConnection ?: return
+        // one plain space only: a newline, any other whitespace, or an empty field is left alone
+        val before: CharSequence? = inputConnection.getTextBeforeCursor(1, 0)
+        val swallowSpace: Boolean = before?.length == 1 && before[0] == ' '
+        // the delete and the insert are one edit, so the editor never sees the text without its space
+        inputConnection.beginBatchEdit()
+        if (swallowSpace) inputConnection.deleteSurroundingText(1, 0)
+        inputConnection.commitText("${key.text} ", 1)
+        inputConnection.endBatchEdit()
     }
 
 

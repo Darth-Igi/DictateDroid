@@ -74,7 +74,10 @@
     <string name="input_view_transcribing">Transcribing…</string>
     <string name="input_view_no_speech">Nothing recognized</string>
 
-    <!-- input view: punctuation popup on the space key -->
+    <!-- input view: punctuation popup on the space key. The first four are the characters the
+         popup commits, not merely its labels: the key's own text is what lands in the field, so a
+         translation moves both together and they can never disagree. ? is ; in Greek and the
+         reversed mark in Arabic. -->
     <string name="punctuation_key_comma">,</string>
     <string name="punctuation_key_period">.</string>
     <string name="punctuation_key_question">?</string>
