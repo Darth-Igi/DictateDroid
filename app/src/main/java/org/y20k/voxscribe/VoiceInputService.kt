@@ -25,10 +25,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import android.view.inputmethod.InputMethodManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,6 +99,12 @@ class VoiceInputService: InputMethodService () {
     /* True while a transcription is running; the mic is disabled for its duration */
     private var transcribing: Boolean = false
 
+    /* The punctuation popup's keys in row order; refreshed with the input view */
+    private var punctuationKeys: List<TextView> = emptyList()
+
+    /* The punctuation key under the finger while the space key is held; null while the finger is off the row */
+    private var selectedPunctuationKey: TextView? = null
+
 
     /* Overrides onCreateInputView from InputMethodService */
     override fun onCreateInputView(): View {
@@ -103,6 +112,13 @@ class VoiceInputService: InputMethodService () {
         // a recreation mid-hold (e.g. rotation) orphans the capture from its old view — abandon it so the fresh panel is clean
         abandonRecording()
         layoutHolder = InputViewLayoutHolder(this)
+        // the popup keys are hit-tested by hand while the space key is held — keep them in the order they sit in the row
+        punctuationKeys = listOf(
+            layoutHolder.punctuationCommaKey,
+            layoutHolder.punctuationPeriodKey,
+            layoutHolder.punctuationQuestionKey,
+            layoutHolder.punctuationExclamationKey
+        )
         // the panel draws edge-to-edge under the navigation bar; pad the content up out of the bars
         // (the background still flows underneath) so the controls are not obscured
         ViewCompat.setOnApplyWindowInsetsListener(layoutHolder.rootView) { v, insets ->
@@ -127,9 +143,11 @@ class VoiceInputService: InputMethodService () {
             showPunctuationRow()
             true
         }
-        // watch only for the release that ends a hold — not consuming keeps the key's own touch handling intact
-        layoutHolder.spaceBarButton.setOnTouchListener { _, event ->
+        // watch the moves that pick a punctuation key and the release that ends a hold — not consuming
+        // keeps the key's own touch handling intact
+        layoutHolder.spaceBarButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> selectPunctuationKey(punctuationKeyAt(view, event))
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hidePunctuationRow()
             }
             false
@@ -461,7 +479,34 @@ class VoiceInputService: InputMethodService () {
 
     /* Hides the punctuation popup (space released or input view left) */
     private fun hidePunctuationRow() {
+        selectPunctuationKey(null)
         if (::layoutHolder.isInitialized) layoutHolder.punctuationRow.visibility = View.GONE
+    }
+
+
+    /* Finds the punctuation key under the finger. The touch arrives on the space key, which is a sibling of the
+       row, so the point converts through their shared parent — and the keys sit in the row's own coordinates.
+       The band reaches down to the space key's top edge, so crossing the gap below the row does not drop the
+       selection; inside it the nearest key wins, so the margins between the keys are not dead zones. */
+    private fun punctuationKeyAt(spaceBarButton: View, event: MotionEvent): TextView? {
+        val row: LinearLayout = layoutHolder.punctuationRow
+        if (row.visibility != View.VISIBLE) return null
+        val x: Float = event.x + spaceBarButton.left - row.left
+        val y: Float = event.y + spaceBarButton.top - row.top
+        if (x < 0f || x > row.width) return null
+        if (y < 0f || y > spaceBarButton.top - row.top) return null
+        return punctuationKeys.minByOrNull { key -> abs(x - (key.left + key.right) / 2f) }
+    }
+
+
+    /* Marks one punctuation key as the selection and clears the previous one, so only ever one is highlighted.
+       The popup keys are not clickable, so their pressed state is driven by hand, the way the record button
+       drives its own. */
+    private fun selectPunctuationKey(key: TextView?) {
+        if (key === selectedPunctuationKey) return
+        selectedPunctuationKey?.isPressed = false
+        key?.isPressed = true
+        selectedPunctuationKey = key
     }
 
 
