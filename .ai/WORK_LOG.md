@@ -50,11 +50,15 @@ three iterations, all in `VoiceInputService.kt`. Next up is **P1.1**.
 
 ## Decisions
 
-- 2026-08-29 — **Closed tasks are deleted from `.ai/WORK_PLAN.md` and `.ai/WORK_LOG.md`, not kept
-  in them.** Why: git history holds them in full (`git show 6cb39f0:.ai/WORK_PLAN.md` and
-  `…:.ai/WORK_LOG.md` for the V1 task), while these files are read at the start of every planning
-  session — 999 lines of closed-task detail is context cost with no reader. Live state (Current
-  state, Open issues, Decisions) always stays; only History and the plan Archive are emptied.
+- 2026-08-29 — **Closed tasks are deleted from `.ai/WORK_PLAN.md` and `.ai/WORK_LOG.md`, not
+  archived — for this project's shape.** Why: git history holds them in full (`git show
+  6cb39f0:.ai/WORK_PLAN.md` for the V1 task, `2679f5e:…` for the punctuation popup), while these
+  files are read at the start of every session, and Voxscribe's tasks are single-phase, so a closed
+  one carries no context a later phase depends on. Live state (Current state, Open issues,
+  Decisions) always stays; only History and the plan Archive are emptied. **This is a local
+  override:** `JOB_IMPLEMENT_ITERATION.md` §4 archives instead, which is right for multi-phase tasks
+  whose later phases depend on earlier ones — leave the workbench alone. The `## Archive` heading in
+  the plan file is reserved for that case, not vestigial.
 - 2026-08-29 — **The 30-second recording cap is a product choice, and the comment explaining it at
   `Keys.kt:52` is factually wrong — deliberately left unchanged.** whisper.cpp already chunks
   internally (`whisper_full_with_state` slides a 30 s window across the full mel buffer), so
