@@ -27,6 +27,9 @@ Voxscribe does not ship a speech model. You download one yourself and point the 
 ## Features
 - Offline, on-device transcription, so nothing leaves your phone
 - Push-to-talk: hold to record, release to transcribe
+- Editing keys on the panel: backspace (tap for one character, hold to delete word by word) and space
+- Hold the space key to insert a comma, period, question mark or exclamation mark
+- Swipe sideways across the empty part of the panel to move the cursor, like sliding along a space bar
 - Two favourite languages to switch between on the panel, or automatic language detection
 - Light and dark themes, plus Material You dynamic colors
 
