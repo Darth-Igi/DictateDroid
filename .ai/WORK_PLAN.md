@@ -92,7 +92,7 @@ P1.2. It becomes P1.4 if wanted after the first build.
         - Verified on device against a paragraph of dictated text: the cursor tracks the finger and
           does not run away from it.
 
-- [ ] **P1.3 — Guards and cleanup**
+- [x] **P1.3 — Guards and cleanup**
     - Depends: P1.2
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`

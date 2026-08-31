@@ -123,6 +123,30 @@ Newest first.
 - Notes: decisions, issues, things to watch next time.
 -->
 
+### 2026-08-31 — Phase P1 complete
+
+- Outcome: done
+- Summary: a horizontal drag across the panel's free background walks the insertion point, one
+  character per `CURSOR_SWIPE_STEP_DP` of travel, restricted to the primary pointer and cleared on
+  every exit path.
+- Open issues carried forward: the reversal dead zone of up to two steps (see Open issues).
+
+### 2026-08-31 — P1.3 — Guards and cleanup
+
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+- Notes:
+    - **The multitouch criterion covered a real bug, not just a hypothetical one.** `event.x` reads
+      pointer *index* 0, and indices shift when a finger leaves: with two fingers on the background,
+      lifting the first handed the drag to the second and jumped the cursor by the gap between them.
+      Fixed by capturing `event.getPointerId(0)` on `ACTION_DOWN` and reading through
+      `findPointerIndex` after that — which also makes "a second finger can neither start nor steer a
+      drag" fall out of the design rather than needing a guard of its own.
+    - `resetCursorSwipe()` is called from three places: `ACTION_UP`/`ACTION_CANCEL`, `onFinishInputView`
+      beside the existing cleanup, and `onCreateInputView` — the service outlives the input view, so a
+      theme rebuild would otherwise inherit an armed drag.
+
 ### 2026-08-31 — P1.2 — Continuous stepping while the finger keeps moving
 
 - Outcome: done
