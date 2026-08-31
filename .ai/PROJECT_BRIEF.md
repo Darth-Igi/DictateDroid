@@ -53,7 +53,8 @@ committed to the focused text field. The only regular UI is a settings screen
 ## Idioms
 
 - `object FooHelper` for helpers. No `companion object` anywhere.
-- All constants in `Keys.kt`.
+- Product-level constants in `Keys.kt`; UI-feel and implementation values stay file-private
+  top-level constants in their only user (e.g. `WORD_DELETE_REPEAT_MILLIS`, `CURSOR_SWIPE_STEP_DP`).
 - Model validity has exactly one check (`ModelHelper`), surfaced in two places
   (settings + input view).
 - `TranscriptProcessor` is the V2 seam: pass-through in V1, sits between
@@ -66,7 +67,7 @@ committed to the focused text field. The only regular UI is a settings screen
 |------|------|
 | `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt` | `Application` subclass — init prefs |
 | `app/src/main/java/org/y20k/voxscribe/Keys.kt` | Constants and preference keys |
-| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow, space key (tap = space, hold = punctuation popup), backspace key (tap = character, hold = word-by-word delete) |
+| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow, space key (tap = space, hold = punctuation popup), backspace key (tap = character, hold = word-by-word delete), cursor-move swipe on the panel background |
 | `app/src/main/java/org/y20k/voxscribe/MainActivity.kt` | Launcher/entry activity — hosts the settings fragment under a toolbar |
 | `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action, theme + dynamic-colors, setup actions, about |
 | `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` | Transparent trampoline for `RECORD_AUDIO` request from the IME |
