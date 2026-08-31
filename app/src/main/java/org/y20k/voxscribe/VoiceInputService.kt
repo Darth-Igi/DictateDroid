@@ -529,10 +529,9 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Finds the punctuation key under the finger. The touch arrives on the space key, which is a sibling of the
-       row, so the point converts through their shared parent — and the keys sit in the row's own coordinates.
-       The band reaches down to the space key's top edge, so crossing the gap below the row does not drop the
-       selection; inside it the nearest key wins, so the margins between the keys are not dead zones. */
+    /* Finds the punctuation key under the finger. The touch arrives on the space key, a sibling of the row, so
+       the point converts through their shared parent into the row's coordinates. The band reaches down to the
+       space key's top edge and the nearest key wins, so neither the gap below nor the margins are dead zones. */
     private fun punctuationKeyAt(spaceBarButton: View, event: MotionEvent): TextView? {
         val row: LinearLayout = layoutHolder.punctuationRow
         if (row.visibility != View.VISIBLE) return null
@@ -545,8 +544,7 @@ class VoiceInputService: InputMethodService () {
 
 
     /* Marks one punctuation key as the selection and clears the previous one, so only ever one is highlighted.
-       The popup keys are not clickable, so their pressed state is driven by hand, the way the record button
-       drives its own. */
+       The keys are not clickable, so their pressed state is driven by hand, as the record button drives its own. */
     private fun selectPunctuationKey(key: TextView?) {
         if (key === selectedPunctuationKey) return
         selectedPunctuationKey?.isPressed = false
@@ -555,11 +553,9 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Commits the selected key's character, swallowing one space before the cursor and leaving one
-       after it, so a dictated "hello " becomes "hello. " and the next dictation does not run into the
-       mark — the same trailing-space convention commitTranscript follows. The character is taken from
-       the key itself, so what the popup shows and what lands in the field can never disagree. Without
-       a selection nothing is committed. */
+    /* Commits the selected key's character, swallowing one space before the cursor and leaving one after
+       it, so "hello " becomes "hello. " — the trailing-space convention commitTranscript follows. The
+       character comes from the key itself, so popup and field can never disagree. No selection, no commit. */
     private fun commitPunctuation(key: TextView?) {
         if (key == null) return
         val inputConnection = currentInputConnection ?: return
