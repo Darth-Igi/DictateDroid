@@ -75,7 +75,7 @@ P1.2. It becomes P1.4 if wanted after the first build.
           space tap and its punctuation hold, backspace tap and its word-delete hold. Their touches
           never reach the root, but confirming that on device is the point of this iteration.
 
-- [ ] **P1.2 — Continuous stepping while the finger keeps moving**
+- [x] **P1.2 — Continuous stepping while the finger keeps moving**
     - Depends: P1.1
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`

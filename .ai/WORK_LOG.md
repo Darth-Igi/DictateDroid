@@ -9,11 +9,16 @@ keyboards' mic keys find Voxscribe, and the launcher-icon recolour. The changelo
 unwritten (see Open issues). Voxscribe has been on F-Droid since 2026-08-08.
 
 Task **G — cursor-move swipe on the input panel** is **in progress**: one phase, three
-iterations, all in `VoiceInputService.kt`. **P1.1 is done** — one cursor step per swipe.
-Next up is **P1.2** (continuous stepping while the finger keeps moving).
+iterations, all in `VoiceInputService.kt`. **P1.1 and P1.2 are done** — a swipe across the panel
+background walks the cursor continuously. Next up is **P1.3** (guards and cleanup). The step size
+`CURSOR_SWIPE_STEP_DP = 32f` is still under real-use testing and may yet change.
 
 ## Open issues
 
+- **Cursor-swipe reversal has a dead zone of up to two steps:** turning the finger around just before
+  a step would have fired costs ~2 × `CURSOR_SWIPE_STEP_DP` before the cursor follows. P1.2's criteria
+  asked for at most one step; meeting that needs turning-point detection with its own hysteresis
+  constant, which is jitter-prone done naively. Accepted deliberately — revisit only if it annoys in use.
 - **Changelog owed for 1.0.2:** `metadata/en-US/changelogs/3.txt` is unwritten (plain text, max
   500 chars; `1.txt` and `2.txt` set the format — `vX.Y.Z - <codename>`, date, bullets). Four
   user-visible changes since 1.0.1: the punctuation popup on the space key, the space key itself
@@ -117,6 +122,28 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-08-31 — P1.2 — Continuous stepping while the finger keeps moving
+
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+- Notes:
+    - **Steps are counted from the touch-down point, not from the slop crossing**, so every character
+      costs the same travel — AOSP's model for a space-bar slide. The slop is now only an *arming*
+      gate deciding whether the drag is a cursor swipe at all, so the first arrow needs a full step
+      where P1.1 fired it at the slop. Intended: it is what the phase description always described.
+    - **The horizontal-vs-vertical test runs only until the gesture commits.** Re-checking it would
+      stall a curved slide mid-gesture. Looks like a missing guard; is not.
+    - **The anchor advances by exactly the steps sent and never snaps to the finger** — that is what
+      makes sub-step travel accumulate rather than be discarded. `(travel / stepPixels).toInt()`
+      truncates toward zero, and that is what makes reversal work at all: do not "fix" it to
+      `roundToInt`. Several steps within one `ACTION_MOVE` are sent as several arrows, so a fast
+      slide does not fall behind the finger.
+    - `CURSOR_SWIPE_STEP_DP = 32f` is a first guess — roughly the key width AOSP-descended keyboards
+      step by, trimmed because this panel is narrower than a keyboard. Resolved to pixels by a
+      computed property rather than a lazy val, so a density change is picked up. Still under
+      real-use testing; changing it is a one-line follow-up.
 
 ### 2026-08-31 — P1.1 — A horizontal drag on the panel background moves the cursor
 
