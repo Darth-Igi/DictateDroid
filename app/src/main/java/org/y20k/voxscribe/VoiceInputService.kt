@@ -117,6 +117,9 @@ class VoiceInputService: InputMethodService () {
     private val cursorSwipeStepPixels: Float
         get() = CURSOR_SWIPE_STEP_DP * resources.displayMetrics.density
 
+    /* The pointer that started the current background drag; only that finger drives the cursor */
+    private var cursorSwipePointerId: Int = MotionEvent.INVALID_POINTER_ID
+
     /* The point the next cursor step is measured from; it advances by the steps sent, never snaps to the finger */
     private var cursorSwipeAnchorX: Float = 0f
 
@@ -130,6 +133,8 @@ class VoiceInputService: InputMethodService () {
         Log.v(TAG, "Creating input view.")
         // a recreation mid-hold (e.g. rotation) orphans the capture from its old view — abandon it so the fresh panel is clean
         abandonRecording()
+        // the service outlives the input view, so a rebuild would otherwise inherit a drag left in flight
+        resetCursorSwipe()
         layoutHolder = InputViewLayoutHolder(this)
         // the popup keys are hit-tested by hand while the space key is held — keep them in the order they sit in the row
         punctuationKeys = listOf(
@@ -233,6 +238,7 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.rootView.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    cursorSwipePointerId = event.getPointerId(0)
                     cursorSwipeAnchorX = event.x
                     cursorSwipeStartY = event.y
                     cursorSwipeActive = false
@@ -244,6 +250,11 @@ class VoiceInputService: InputMethodService () {
                     stepCursorOnSwipe(event)
                     true
                 }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    resetCursorSwipe()
+                    true
+                }
+                // any further finger is ignored: it neither starts a drag nor takes over one in flight
                 else -> false
             }
         }
@@ -279,6 +290,7 @@ class VoiceInputService: InputMethodService () {
         transcriptionJob?.cancel()
         stopWordDelete()
         hidePunctuationRow()
+        resetCursorSwipe()
         hideNoSpeechFeedback()
     }
 
@@ -574,10 +586,14 @@ class VoiceInputService: InputMethodService () {
        CURSOR_SWIPE_STEP_DP — a space-bar slide. It commits once the travel clears the slop running more
        sideways than vertically, then steps from an anchor that advances rather than snapping to the finger. */
     private fun stepCursorOnSwipe(event: MotionEvent) {
-        val travel: Float = event.x - cursorSwipeAnchorX
+        // follow the pointer by id, not by index: indices shift as fingers come and go, so reading index 0
+        // would hand the drag to a second finger the moment the first one lifts
+        val pointer: Int = event.findPointerIndex(cursorSwipePointerId)
+        if (pointer < 0) return
+        val travel: Float = event.getX(pointer) - cursorSwipeAnchorX
         // the vertical test only runs until the gesture commits, so an arcing slide does not stall
         if (!cursorSwipeActive) {
-            if (abs(travel) < touchSlop || abs(travel) <= abs(event.y - cursorSwipeStartY)) return
+            if (abs(travel) < touchSlop || abs(travel) <= abs(event.getY(pointer) - cursorSwipeStartY)) return
             cursorSwipeActive = true
         }
         val stepPixels: Float = cursorSwipeStepPixels
@@ -588,6 +604,13 @@ class VoiceInputService: InputMethodService () {
         val keyCode: Int = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         repeat(abs(steps)) { sendDownUpKeyEvents(keyCode) }
         cursorSwipeAnchorX += steps * stepPixels
+    }
+
+
+    /* Drops the cursor-swipe state, so the next touch down starts from a clean anchor */
+    private fun resetCursorSwipe() {
+        cursorSwipePointerId = MotionEvent.INVALID_POINTER_ID
+        cursorSwipeActive = false
     }
 
 
