@@ -57,6 +57,10 @@ private const val WORD_DELETE_REPEAT_MILLIS: Long = 750L
 /* How far before the cursor a word delete looks for the word boundary */
 private const val WORD_DELETE_LOOKBACK_CHARS: Int = 256
 
+/* How far the finger travels for each cursor step of a background swipe — a feel value, roughly the
+   key width AOSP-descended keyboards step by on a space-bar slide, not a derived one */
+private const val CURSOR_SWIPE_STEP_DP: Float = 32f
+
 
 /*
  * VoiceInputService class
@@ -109,10 +113,16 @@ class VoiceInputService: InputMethodService () {
     /* The system's stray-touch threshold; a drag on the panel background has to clear it to count as a cursor swipe */
     private val touchSlop: Int by lazy { ViewConfiguration.get(this).scaledTouchSlop }
 
-    /* Where the current background drag started, and whether it has already stepped the cursor */
-    private var cursorSwipeStartX: Float = 0f
+    /* CURSOR_SWIPE_STEP_DP in pixels, resolved at use so a density change is picked up */
+    private val cursorSwipeStepPixels: Float
+        get() = CURSOR_SWIPE_STEP_DP * resources.displayMetrics.density
+
+    /* The point the next cursor step is measured from; it advances by the steps sent, never snaps to the finger */
+    private var cursorSwipeAnchorX: Float = 0f
+
+    /* Where the current background drag started vertically, and whether it has committed to being a cursor swipe */
     private var cursorSwipeStartY: Float = 0f
-    private var cursorSwipeStepped: Boolean = false
+    private var cursorSwipeActive: Boolean = false
 
 
     /* Overrides onCreateInputView from InputMethodService */
@@ -223,9 +233,9 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.rootView.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    cursorSwipeStartX = event.x
+                    cursorSwipeAnchorX = event.x
                     cursorSwipeStartY = event.y
-                    cursorSwipeStepped = false
+                    cursorSwipeActive = false
                     // a non-clickable ConstraintLayout returns false from its own onTouchEvent, so the
                     // listener has to claim the gesture here or none of the moves ever arrive
                     true
@@ -564,18 +574,24 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Moves the insertion point one character in the direction of a horizontal drag on the panel background.
-       The drag has to clear the stray-touch threshold and travel further sideways than up or down, so a
-       vertical drag is not a cursor move. The arrow key goes through sendDownUpKeyEvents like the space and
-       backspace keys, so the editor moves its own cursor and no field has to report a position back.
-       One step per gesture for now — continuous stepping while the finger keeps moving is P1.2. */
+    /* Walks the insertion point along a horizontal drag on the panel background, one character per
+       CURSOR_SWIPE_STEP_DP — a space-bar slide. It commits once the travel clears the slop running more
+       sideways than vertically, then steps from an anchor that advances rather than snapping to the finger. */
     private fun stepCursorOnSwipe(event: MotionEvent) {
-        if (cursorSwipeStepped) return
-        val travelX: Float = event.x - cursorSwipeStartX
-        val travelY: Float = event.y - cursorSwipeStartY
-        if (abs(travelX) < touchSlop || abs(travelX) <= abs(travelY)) return
-        sendDownUpKeyEvents(if (travelX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
-        cursorSwipeStepped = true
+        val travel: Float = event.x - cursorSwipeAnchorX
+        // the vertical test only runs until the gesture commits, so an arcing slide does not stall
+        if (!cursorSwipeActive) {
+            if (abs(travel) < touchSlop || abs(travel) <= abs(event.y - cursorSwipeStartY)) return
+            cursorSwipeActive = true
+        }
+        val stepPixels: Float = cursorSwipeStepPixels
+        // a fast slide can cross several steps between two move events — send one arrow per step so the
+        // cursor keeps up with the finger instead of falling behind it
+        val steps: Int = (travel / stepPixels).toInt()
+        if (steps == 0) return
+        val keyCode: Int = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        repeat(abs(steps)) { sendDownUpKeyEvents(keyCode) }
+        cursorSwipeAnchorX += steps * stepPixels
     }
 
 
