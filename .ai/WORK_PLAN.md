@@ -57,7 +57,7 @@ Haptic feedback per step (`HapticFeedbackConstants.CLOCK_TICK`, what AOSP-descen
 tick on a cursor slide) was deliberately left out — not requested, and it would have crept into
 P1.2. It becomes P1.4 if wanted after the first build.
 
-- [ ] **P1.1 — A horizontal drag on the panel background moves the cursor one character**
+- [x] **P1.1 — A horizontal drag on the panel background moves the cursor one character**
     - Allowed files:
         - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
     - Acceptance criteria:

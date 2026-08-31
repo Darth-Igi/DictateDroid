@@ -8,8 +8,9 @@ popup on the space key, the space key itself, the `method.xml` subtype fix that 
 keyboards' mic keys find Voxscribe, and the launcher-icon recolour. The changelog is still
 unwritten (see Open issues). Voxscribe has been on F-Droid since 2026-08-08.
 
-Task **G — cursor-move swipe on the input panel** is **planned, not started**: one phase,
-three iterations, all in `VoiceInputService.kt`. Next up is **P1.1**.
+Task **G — cursor-move swipe on the input panel** is **in progress**: one phase, three
+iterations, all in `VoiceInputService.kt`. **P1.1 is done** — one cursor step per swipe.
+Next up is **P1.2** (continuous stepping while the finger keeps moving).
 
 ## Open issues
 
@@ -116,3 +117,24 @@ Newest first.
     - `path/to/file`
 - Notes: decisions, issues, things to watch next time.
 -->
+
+### 2026-08-31 — P1.1 — A horizontal drag on the panel background moves the cursor
+
+- Outcome: done
+- Files changed:
+    - `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt`
+- Notes:
+    - The root's `OnTouchListener` **must return `true` on `ACTION_DOWN`** or no `ACTION_MOVE` ever
+      arrives: `View.onTouchEvent` returns false for a non-clickable `ConstraintLayout`, so nothing
+      else claims the gesture. This makes `input_view_root` a touch target — anything added later
+      that expects touches to fall through it will collide.
+    - **`status_group` stays `INVISIBLE`, deliberately — do not "widen the swipe band" by making it
+      `GONE`.** Invisible views already receive no touches (`ViewGroup.canViewReceivePointerEvents`
+      requires `VISIBLE`), so that row is *already* free background and `GONE` widens it by nothing.
+      It would also move things: `record_button` is constrained `Top_toBottomOf="status_spinner"`
+      and the root is `wrap_content`, so collapsing the band would push the mic down on record start
+      and up again on release — under a held finger — and resize the IME window on every push-to-talk.
+    - `touchSlop` is a lazy `ViewConfiguration.get(this).scaledTouchSlop`; P1.2's step size is the
+      first real tuning constant and belongs beside `WORD_DELETE_REPEAT_MILLIS`.
+    - A `ClickableViewAccessibility` lint warning on the new listener was left unsuppressed — the
+      root is not a control, so there is no click to announce.
