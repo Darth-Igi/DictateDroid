@@ -23,6 +23,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.Window
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
@@ -104,6 +105,14 @@ class VoiceInputService: InputMethodService () {
 
     /* The punctuation key under the finger while the space key is held; null while the finger is off the row */
     private var selectedPunctuationKey: TextView? = null
+
+    /* The system's stray-touch threshold; a drag on the panel background has to clear it to count as a cursor swipe */
+    private val touchSlop: Int by lazy { ViewConfiguration.get(this).scaledTouchSlop }
+
+    /* Where the current background drag started, and whether it has already stepped the cursor */
+    private var cursorSwipeStartX: Float = 0f
+    private var cursorSwipeStartY: Float = 0f
+    private var cursorSwipeStepped: Boolean = false
 
 
     /* Overrides onCreateInputView from InputMethodService */
@@ -203,6 +212,26 @@ class VoiceInputService: InputMethodService () {
                     view.isPressed = false
                     view.performClick() // accompany the touch handling with the accessibility click
                     stopRecording()
+                    true
+                }
+                else -> false
+            }
+        }
+        // cursor swipe: a horizontal drag across the panel's free background moves the insertion point,
+        // the way sliding along a soft keyboard's space bar does. The root only ever sees touches no
+        // control consumed, so every key keeps its own gesture untouched.
+        layoutHolder.rootView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cursorSwipeStartX = event.x
+                    cursorSwipeStartY = event.y
+                    cursorSwipeStepped = false
+                    // a non-clickable ConstraintLayout returns false from its own onTouchEvent, so the
+                    // listener has to claim the gesture here or none of the moves ever arrive
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    stepCursorOnSwipe(event)
                     true
                 }
                 else -> false
@@ -532,6 +561,21 @@ class VoiceInputService: InputMethodService () {
         if (swallowSpace) inputConnection.deleteSurroundingText(1, 0)
         inputConnection.commitText("${key.text} ", 1)
         inputConnection.endBatchEdit()
+    }
+
+
+    /* Moves the insertion point one character in the direction of a horizontal drag on the panel background.
+       The drag has to clear the stray-touch threshold and travel further sideways than up or down, so a
+       vertical drag is not a cursor move. The arrow key goes through sendDownUpKeyEvents like the space and
+       backspace keys, so the editor moves its own cursor and no field has to report a position back.
+       One step per gesture for now — continuous stepping while the finger keeps moving is P1.2. */
+    private fun stepCursorOnSwipe(event: MotionEvent) {
+        if (cursorSwipeStepped) return
+        val travelX: Float = event.x - cursorSwipeStartX
+        val travelY: Float = event.y - cursorSwipeStartY
+        if (abs(travelX) < touchSlop || abs(travelX) <= abs(travelY)) return
+        sendDownUpKeyEvents(if (travelX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+        cursorSwipeStepped = true
     }
 
 
