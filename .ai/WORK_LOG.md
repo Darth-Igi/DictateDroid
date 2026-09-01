@@ -11,6 +11,18 @@ F-Droid since 2026-08-08.
 
 _No active task._
 
+**Next up, after the 1.0.2 release: bump the vendored whisper.cpp from the pinned v1.9.1 to
+v1.9.3** — upstream has two patch releases out. Deliberately held back so 1.0.2 ships on a native
+layer that has had real use rather than one recompiled a day before the tag. The 1.9.1 → 1.9.3 diff
+was read ahead of time: `include/whisper.h` is **additive only** (new token-time and VAD-segment
+getters; none of the ten functions `whisper_jni.cpp` calls changed), the four CMake options
+Voxscribe sets still exist (upstream restructured its version handling and added
+`WHISPER_BUILD_IS_DEV` / `WHISPER_USE_SYSTEM_LLAMA`, neither of which we set), `GGML_FILE_MAGIC` is
+unchanged at `0x67676d6c`, and the top-level tree layout is identical so the fdroiddata `scandelete`
+paths still hit. Expected shape: pin move, full rebuild, on-device smoke test — **no code change**,
+so `JOB_QUICK_FIX` rather than a work plan. Full procedure and the checks to repeat live in
+`.ai/PROJECT_BRIEF.md` → Build → "Updating whisper.cpp".
+
 ## Open issues
 
 - **Cursor-swipe reversal has a dead zone of up to two steps:** turning the finger around just before
