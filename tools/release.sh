@@ -139,12 +139,15 @@ for apk in "${UNSIGNED[@]}"; do
     # out; alignment has to happen before signing, apksigner only preserves it.
     "$BUILD_TOOLS/zipalign" -P 16 -f 4 "$apk" "$WORK/$abi.apk"
 
-    # Both passwords are read from stdin, store first, one per line.
+    # Both passwords are read from stdin, store first, one per line. v1 is off
+    # deliberately: apksigner would enable it, but minSdk 29 never needs JAR
+    # signing and it adds ~200 KB of META-INF the wizard-built releases lack.
     printf '%s\n%s\n' "$STORE_PASS" "$KEY_PASS" | "$BUILD_TOOLS/apksigner" sign \
         --ks "$KEYSTORE" \
         --ks-key-alias "$KEY_ALIAS" \
         --ks-pass stdin \
         --key-pass stdin \
+        --v1-signing-enabled false \
         --v3-signing-enabled false \
         --v4-signing-enabled false \
         --out "$WORK/$abi-signed.apk" \

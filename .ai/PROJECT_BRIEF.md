@@ -169,9 +169,11 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   source, don't restate it here. Refuses to build unless the working tree matches
   HEAD — untracked files included, since an untracked source file would compile
   in without existing in the tag (`--allow-dirty` for test builds); the banner
-  names the built commit. Signs v2 only (`--v3-signing-enabled false`) to
-  match every release since 1.0.0, and aborts unless the certificate matches the
-  pinned SHA-256. Flavors: none.
+  names the built commit. Signs v2 only — v1, v3 and v4 are all switched off
+  explicitly, since apksigner enables v1 by default and minSdk 29 never needs
+  JAR signing; leaving it on adds a MANIFEST.MF/.SF/.RSA trio the wizard-built
+  releases never had. Aborts unless the certificate matches the pinned SHA-256.
+  Flavors: none.
 
 ## Future work (V2 — noted, not planned)
 
