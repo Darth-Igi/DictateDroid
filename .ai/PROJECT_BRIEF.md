@@ -155,7 +155,23 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   model-format change, e.g. GGUF, breaks it); whisper calls the model-loader
   `close` callback on success *and* failure (fd ownership in
   `whisper_jni.cpp`); `whisper_full_default_params` picks `n_threads`.
-- **Signing:** none in Gradle — manual via Android Studio. Flavors: none.
+- **Signing:** none in Gradle — deliberately, so the file F-Droid builds from
+  carries no signing config. Release APKs come from `tools/release.sh` (macOS
+  only — Keychain): Gradle builds unsigned (clean by default, `--no-clean` to
+  skip; the clean also removes `app/.cxx/`, which `gradlew clean` leaves behind
+  with the CMake cache and a few stale objects, so the native rebuild is
+  complete), then `zipalign -P 16` + `apksigner` sign into
+  `app/build/outputs/apk/release/` as `voxscribe-app-release-<version>-<abi>.apk`
+  and the unsigned intermediates are deleted. Keystore path and both passwords
+  come from the macOS Keychain (service `y20k-android-keystore`, shared by all
+  y20k apps), so nothing machine-specific sits in the script. **The one-time
+  per-machine Keychain setup is documented in the script header** — single
+  source, don't restate it here. Refuses to build unless the working tree matches
+  HEAD — untracked files included, since an untracked source file would compile
+  in without existing in the tag (`--allow-dirty` for test builds); the banner
+  names the built commit. Signs v2 only (`--v3-signing-enabled false`) to
+  match every release since 1.0.0, and aborts unless the certificate matches the
+  pinned SHA-256. Flavors: none.
 
 ## Future work (V2 — noted, not planned)
 
