@@ -83,7 +83,7 @@ committed to the focused text field. The only regular UI is a settings screen
 | `app/src/main/res/layout/activity_main.xml` | Settings screen shell — toolbar + settings-fragment container |
 | `app/src/main/cpp/CMakeLists.txt` | Native build — pulls in submodule |
 | `app/src/main/cpp/whisper_jni.cpp` | JNI implementation |
-| `external/whisper.cpp` | Vendored whisper.cpp (git submodule, pinned v1.9.1) |
+| `external/whisper.cpp` | Vendored whisper.cpp (git submodule, pinned to a release tag) |
 | `app/build.gradle.kts` | Module config, `externalNativeBuild`, ABI splits |
 
 ## System and external APIs in use
