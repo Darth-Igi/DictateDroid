@@ -128,9 +128,12 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   builds one APK via the fdroiddata recipe (`org.y20k.voxscribe.yml`): `prebuild`
   disables the split and pins `abiFilters` to `arm64-v8a`+`x86_64` (a plain
   `universalApk` flip emits multiple same-`versionCode` APKs → fdroidserver
-  rejects), plus seds out the foojay plugin from `settings.gradle.kts`;
-  `scandelete` drops the unused whisper.cpp `examples`/`bindings`/`models`
-  (scanner-tripping blobs). Unlike Trackbook (no native layer).
+  rejects). Both seds run under `subdir: app` against `app/build.gradle.kts`
+  alone, anchored on `isEnable = true` and the `versionName` line — editing
+  that file can break them; nothing else in the repo is patched, foojay
+  included. `scandelete` drops the unused whisper.cpp
+  `examples`/`bindings`/`models` (scanner-tripping blobs). Unlike Trackbook
+  (no native layer).
 - **Deferred F-Droid packaging (noted, not planned):** reproducible builds
   (`Binaries` + `AllowedAPKSigningKeys` against a published universal signed
   APK; hard with the native layer — output must byte-match F-Droid's toolchain)
