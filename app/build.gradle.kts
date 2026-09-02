@@ -17,8 +17,6 @@ android {
         versionCode = 3
         versionName = "1.0.2"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
         externalNativeBuild {
             cmake {
                 // Force a Release native build for every variant (incl. debug) —
@@ -67,7 +65,4 @@ dependencies {
     implementation(libs.androidx.preference)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.material)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
 }
