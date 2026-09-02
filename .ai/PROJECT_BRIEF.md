@@ -158,6 +158,21 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   model-format change, e.g. GGUF, breaks it); whisper calls the model-loader
   `close` callback on success *and* failure (fd ownership in
   `whisper_jni.cpp`); `whisper_full_default_params` picks `n_threads`.
+- **Release shrinking:** R8 on — `optimization { enable = true }` in the release
+  build type. Under AGP 9.3+ that one line covers code shrinking, obfuscation and
+  optimized resource shrinking *and* pulls in the default Android keep rules, so
+  there is no `proguardFiles` line and no `proguard-rules.pro`. Custom rules would
+  go in `app/src/main/keepRules/*.keep`; the file there is empty boilerplate and
+  none are needed — the JNI bridge is one-directional (nothing in
+  `whisper_jni.cpp` calls back via `FindClass`/`GetMethodID`, and classes with
+  native methods are kept by default), no code reflects, and the settings screen
+  is built in Kotlin rather than inflated from preference XML. Cuts the per-ABI
+  APK from 17.5 to 7.3 MB (dex 10.7 → 1.18 MB), leaving the native libs as ~65%
+  of it. Debug builds are untouched — obfuscation reduces the `simpleName`-derived
+  logcat tags to single letters in release only. R8 breakage surfaces at runtime,
+  not at build time, so a release build must be installed and exercised, not just
+  compiled; `app/build/outputs/mapping/release/mapping.txt` is the evidence R8
+  actually ran.
 - **Signing:** none in Gradle — deliberately, so the file F-Droid builds from
   carries no signing config. Release APKs come from `tools/release.sh` (macOS
   only — Keychain): Gradle builds unsigned (clean by default, `--no-clean` to
