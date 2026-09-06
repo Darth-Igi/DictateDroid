@@ -94,7 +94,10 @@ committed to the focused text field. The only regular UI is a settings screen
   `overridesImplicitlyEnabledSubtype="true"` — a locale-less subtype is otherwise
   missing from `getEnabledInputMethodSubtypeList()`, so
   `getShortcutInputMethodsAndSubtypes()` never returns Voxscribe and the mic key
-  stays hidden.
+  stays hidden. Its counterpart: `isAuxiliary` must stay **false** — an enabled
+  auxiliary subtype is dropped from the input-method picker unless an IME window
+  is showing, which hides Voxscribe from every switcher opened from a settings
+  screen. Auxiliary is not a precondition for the shortcut lookup.
 - **`switchToPreviousInputMethod()`** — return to the normal keyboard
   (Android-14 quirk depends partly on the calling keyboard).
 - **Storage Access Framework** — `ACTION_OPEN_DOCUMENT` +
