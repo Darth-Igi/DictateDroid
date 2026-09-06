@@ -5,8 +5,10 @@
     Declares one voice subtype. overridesImplicitlyEnabledSubtype forces that
     subtype into the enabled-subtype list although it carries no user-selected
     locale - without it getShortcutInputMethodsAndSubtypes() never returns
-    Voxscribe and a keyboard's mic key stays hidden. isAuxiliary and
-    supportsSwitchingToNextInputMethod carry the handoff round trip. Keep the
+    Voxscribe and a keyboard's mic key stays hidden. isAuxiliary must stay
+    false: an enabled auxiliary subtype is filtered out of the input-method
+    picker, which hid Voxscribe from the keyboard switcher in 1.0.2.
+    supportsSwitchingToNextInputMethod carries the handoff round trip. Keep the
     voice subtype first if further subtypes are ever added.
 -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
@@ -20,7 +22,7 @@
         android:label="@string/ime_subtype_label"
         android:imeSubtypeMode="voice"
         android:imeSubtypeLocale="en_US"
-        android:isAuxiliary="true"
+        android:isAuxiliary="false"
         android:overridesImplicitlyEnabledSubtype="true" />
 
 </input-method>
