@@ -14,8 +14,8 @@ android {
         applicationId = "org.y20k.voxscribe"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
 
         externalNativeBuild {
             cmake {
