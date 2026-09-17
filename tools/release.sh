@@ -37,7 +37,8 @@
 #   security find-generic-password -w -s y20k-android-keystore -a keystore-path
 #
 # Signed APKs land in app/build/outputs/apk/release/, named ready for upload to
-# the Codeberg release page; the unsigned intermediates are deleted. Builds clean
+# the Codeberg release page, together with R8's mapping file named to match; the
+# unsigned intermediates are deleted. Builds clean
 # by default, native layer included — pass --no-clean to reuse existing output.
 # Refuses to build unless the working tree matches HEAD, so the APK always
 # corresponds to a commit you can tag — pass --allow-dirty for a test build.
@@ -51,6 +52,7 @@ set -euo pipefail
 KEYCHAIN_SERVICE="y20k-android-keystore"
 KEY_ALIAS="y20k key"
 OUT_DIR="app/build/outputs/apk/release"
+APK_PREFIX="voxscribe"
 
 # The certificate that has signed every release so far. A mismatch means the
 # wrong key — users could not upgrade — so the script stops without writing.
@@ -120,6 +122,15 @@ echo "==> Voxscribe $VERSION_NAME at $TREE_STATE, build-tools $(basename "$BUILD
 if [ "$CLEAN" = true ]; then ./gradlew clean; rm -rf app/.cxx; fi
 ./gradlew assembleRelease
 
+# R8's mapping file is what makes a production stack trace from a published APK
+# readable, so it is archived beside the APK under the matching name. R8 runs
+# once per variant, so one mapping covers every APK this build produced — the
+# name carries no ABI segment even where the build splits by ABI. Missing means
+# R8 did not run, which is worth stopping for: the APK would ship unmapped.
+MAPPING="app/build/outputs/mapping/release/mapping.txt"
+[ -f "$MAPPING" ] || { echo "no mapping file at $MAPPING — is R8 still enabled?" >&2; exit 1; }
+cp "$MAPPING" "$OUT_DIR/$APK_PREFIX-app-release-mapping-$VERSION_NAME.txt"
+
 STORE_PASS="$(keychain store)"
 KEY_PASS="$(keychain key)"
 
@@ -162,9 +173,10 @@ for apk in "${UNSIGNED[@]}"; do
         exit 1
     fi
 
-    mv "$WORK/$abi-signed.apk" "$OUT_DIR/voxscribe-app-release-$VERSION_NAME-$abi.apk"
+    mv "$WORK/$abi-signed.apk" "$OUT_DIR/$APK_PREFIX-app-release-$VERSION_NAME-$abi.apk"
     rm -f "$apk"
-    echo "    $OUT_DIR/voxscribe-app-release-$VERSION_NAME-$abi.apk"
+    echo "    $OUT_DIR/$APK_PREFIX-app-release-$VERSION_NAME-$abi.apk"
 done
 
+echo "    $OUT_DIR/$APK_PREFIX-app-release-mapping-$VERSION_NAME.txt"
 echo "==> done, certificate matches $EXPECTED_SHA256"
