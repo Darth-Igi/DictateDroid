@@ -19,7 +19,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.text.InputType
 import android.util.Log
+import android.view.GestureDetector
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -126,6 +128,16 @@ class VoiceInputService: InputMethodService () {
     /* Where the current background drag started vertically, and whether it has committed to being a cursor swipe */
     private var cursorSwipeStartY: Float = 0f
     private var cursorSwipeActive: Boolean = false
+
+    /* Spots a double tap on the panel background; it only reads the stream, so the drag handling keeps the gesture */
+    private val backgroundTapDetector: GestureDetector by lazy {
+        GestureDetector(this, object: GestureDetector.SimpleOnGestureListener () {
+            override fun onDoubleTap(event: MotionEvent): Boolean {
+                insertLineBreak()
+                return true
+            }
+        })
+    }
 
 
     /* Overrides onCreateInputView from InputMethodService */
@@ -236,6 +248,9 @@ class VoiceInputService: InputMethodService () {
         // the way sliding along a soft keyboard's space bar does. The root only ever sees touches no
         // control consumed, so every key keeps its own gesture untouched.
         layoutHolder.rootView.setOnTouchListener { _, event ->
+            // double tap: a line break where the field takes one. The detector reports, it never consumes —
+            // the branches below still decide the gesture, so a tap that turns into a drag stays a cursor swipe.
+            backgroundTapDetector.onTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     cursorSwipePointerId = event.getPointerId(0)
@@ -604,6 +619,19 @@ class VoiceInputService: InputMethodService () {
         val keyCode: Int = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         repeat(abs(steps)) { sendDownUpKeyEvents(keyCode) }
         cursorSwipeAnchorX += steps * stepPixels
+    }
+
+
+    /* Breaks the line on a double tap of the panel background, but only in a field that takes multi-line
+       text. A single-line field is left alone rather than given its editor action: one gesture may not both
+       type and send, or a mistap posts a half-dictated message with no way back. */
+    private fun insertLineBreak() {
+        val inputType: Int = currentInputEditorInfo?.inputType ?: return
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return
+        if ((inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0) return
+        // committed as text, not as a KEYCODE_ENTER event: a multi-line field can still carry a send action,
+        // and the key event would fire that action instead of breaking the line
+        currentInputConnection?.commitText("\n", 1)
     }
 
 
