@@ -67,9 +67,9 @@ committed to the focused text field. The only regular UI is a settings screen
 |------|------|
 | `app/src/main/java/org/y20k/voxscribe/Voxscribe.kt` | `Application` subclass — init prefs |
 | `app/src/main/java/org/y20k/voxscribe/Keys.kt` | Constants and preference keys |
-| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow, space key (tap = space, hold = punctuation popup), backspace key (tap = character, hold = word-by-word delete), cursor-move swipe on the panel background, double tap on the panel background = line break (multi-line fields only) |
+| `app/src/main/java/org/y20k/voxscribe/VoiceInputService.kt` | `InputMethodService` — IME lifecycle, recording→transcription→commit flow, space key (tap = space, hold = punctuation popup), backspace key (tap = character, hold = word-by-word delete), cursor-move swipe on the panel background, double tap on the panel background = line break (multi-line fields only); both background gestures can be switched off in settings (default on), re-read on every panel show |
 | `app/src/main/java/org/y20k/voxscribe/MainActivity.kt` | Launcher/entry activity — hosts the settings fragment under a toolbar |
-| `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action, theme + dynamic-colors, setup actions, about |
+| `app/src/main/java/org/y20k/voxscribe/SettingsFragment.kt` | `PreferenceFragmentCompat` — model picker, language modes, info action, theme + dynamic-colors, panel-gestures switch, setup actions, about |
 | `app/src/main/java/org/y20k/voxscribe/PermissionActivity.kt` | Transparent trampoline for `RECORD_AUDIO` request from the IME |
 | `app/src/main/java/org/y20k/voxscribe/WhisperBridge.kt` | Kotlin side of the JNI bridge — init/transcribe/release |
 | `app/src/main/java/org/y20k/voxscribe/TranscriptProcessor.kt` | Pass-through post-processing seam (V2 hook) |
