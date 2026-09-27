@@ -129,6 +129,9 @@ class VoiceInputService: InputMethodService () {
     private var cursorSwipeStartY: Float = 0f
     private var cursorSwipeActive: Boolean = false
 
+    /* Whether the panel background takes gestures (cursor swipe, double tap); re-read from settings on every show */
+    private var panelGesturesEnabled: Boolean = Keys.DEFAULT_PANEL_GESTURES
+
     /* Spots a double tap on the panel background; it only reads the stream, so the drag handling keeps the gesture */
     private val backgroundTapDetector: GestureDetector by lazy {
         GestureDetector(this, object: GestureDetector.SimpleOnGestureListener () {
@@ -248,29 +251,34 @@ class VoiceInputService: InputMethodService () {
         // the way sliding along a soft keyboard's space bar does. The root only ever sees touches no
         // control consumed, so every key keeps its own gesture untouched.
         layoutHolder.rootView.setOnTouchListener { _, event ->
-            // double tap: a line break where the field takes one. The detector reports, it never consumes —
-            // the branches below still decide the gesture, so a tap that turns into a drag stays a cursor swipe.
-            backgroundTapDetector.onTouchEvent(event)
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    cursorSwipePointerId = event.getPointerId(0)
-                    cursorSwipeAnchorX = event.x
-                    cursorSwipeStartY = event.y
-                    cursorSwipeActive = false
-                    // a non-clickable ConstraintLayout returns false from its own onTouchEvent, so the
-                    // listener has to claim the gesture here or none of the moves ever arrive
-                    true
+            // gestures switched off in settings: claim nothing, so neither a swipe nor a double tap can start
+            if (!panelGesturesEnabled) {
+                false
+            } else {
+                // double tap: a line break where the field takes one. The detector reports, it never consumes —
+                // the branches below still decide the gesture, so a tap that turns into a drag stays a cursor swipe.
+                backgroundTapDetector.onTouchEvent(event)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        cursorSwipePointerId = event.getPointerId(0)
+                        cursorSwipeAnchorX = event.x
+                        cursorSwipeStartY = event.y
+                        cursorSwipeActive = false
+                        // a non-clickable ConstraintLayout returns false from its own onTouchEvent, so the
+                        // listener has to claim the gesture here or none of the moves ever arrive
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        stepCursorOnSwipe(event)
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        resetCursorSwipe()
+                        true
+                    }
+                    // any further finger is ignored: it neither starts a drag nor takes over one in flight
+                    else -> false
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    stepCursorOnSwipe(event)
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    resetCursorSwipe()
-                    true
-                }
-                // any further finger is ignored: it neither starts a drag nor takes over one in flight
-                else -> false
             }
         }
         return layoutHolder.rootView
@@ -293,6 +301,8 @@ class VoiceInputService: InputMethodService () {
         refreshModelState()
         // re-read the language mode/favourites (settings may have changed) and reflect them on the panel
         configureLanguageSwitcher()
+        // settings may have switched the panel gestures on or off since the last show
+        panelGesturesEnabled = PreferencesHelper.loadPanelGesturesEnabled()
     }
 
 

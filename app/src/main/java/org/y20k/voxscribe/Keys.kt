@@ -31,9 +31,11 @@ object Keys {
     const val PREF_LANGUAGE_TWO: String = "prefLanguageTwo"
     const val PREF_MODEL_URI: String = "prefModelUri"
     const val PREF_MODEL_DISPLAY_NAME: String = "prefModelDisplayName"
+    const val PREF_PANEL_GESTURES: String = "prefPanelGestures"
 
     // preference defaults
     const val DEFAULT_AUTO_DETECT_LANGUAGE: Boolean = false
+    const val DEFAULT_PANEL_GESTURES: Boolean = true
     const val DEFAULT_LANGUAGE_ONE: String = "en"
     const val DEFAULT_LANGUAGE_TWO: String = "de"
 

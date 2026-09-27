@@ -114,6 +114,17 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         generalCategory.addPreference(enableDynamicColors)
 
+        // panel gestures toggle: turns cursor swipe and double tap on / off — its summary doubles as their documentation
+        val enablePanelGestures: SwitchPreferenceCompat = SwitchPreferenceCompat(context).apply {
+            title = getString(R.string.pref_panel_gestures_title)
+            setIcon(R.drawable.ic_swipe_24)
+            key = Keys.PREF_PANEL_GESTURES
+            summaryOn = getString(R.string.pref_panel_gestures_summary_enabled)
+            summaryOff = getString(R.string.pref_panel_gestures_summary_disabled)
+            setDefaultValue(Keys.DEFAULT_PANEL_GESTURES)
+        }
+        generalCategory.addPreference(enablePanelGestures)
+
         // category: speech recognition
         val speechCategory = PreferenceCategory(context).apply {
             title = getString(R.string.pref_speech_recognition_category_title)

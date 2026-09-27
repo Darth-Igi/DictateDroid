@@ -16,6 +16,9 @@
     <string name="pref_dynamic_colors_title">Dynamic Colors</string>
     <string name="pref_dynamic_colors_summary_enabled">Using system accent colors for UI elements.</string>
     <string name="pref_dynamic_colors_summary_disabled">Using app\'s default colors for UI elements.</string>
+    <string name="pref_panel_gestures_title">Swipe and Double Tap</string>
+    <string name="pref_panel_gestures_summary_enabled">Swipe sideways across the panel to move the cursor. Double tap the panel to start a new line.</string>
+    <string name="pref_panel_gestures_summary_disabled">Swiping and double tapping on the panel do nothing.</string>
 
     <!-- settings: speech recognition -->
     <string name="pref_speech_recognition_category_title">Speech recognition</string>
