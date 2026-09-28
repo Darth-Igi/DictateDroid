@@ -26,6 +26,12 @@ android {
         }
     }
 
+    androidResources {
+        // Languages listed here must also be listed in
+        // /app/src/main/res/xml/locales_config.xml — the two lists are synced by hand.
+        localeFilters += listOf("de", "en", "et")
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
