@@ -144,6 +144,8 @@ No other third-party libraries. No Play Services, no analytics, no cloud.
   `build.gradle.kts`, currently absent, + `VercodeOperation` + re-release).
   Both from a future version via a work plan; a green F-Droid-signed build
   comes first.
+- **Locales:** curated `localeFilters` list, synced by hand with
+  `res/xml/locales_config.xml`. Don't complete it.
 - **SDK / versions:** SDK levels and dependency versions live in
   `app/build.gradle.kts` + `gradle/libs.versions.toml` (single source of truth,
   not duplicated here).
