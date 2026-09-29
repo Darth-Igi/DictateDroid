@@ -1,0 +1,6 @@
+v1.0.4 - Boing Boom Tschak
+2026-09-29
+
+- double tap the empty part of the panel to start a new line (in multi-line text fields)
+- new setting to switch off the swipe and double tap gestures
+- added German and Estonian translations
