@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-11-13T07:38:03.404Z" hostname="vm" time="0.088">
+<testsuite name="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-11-13T07:40:01.749Z" hostname="vm" time="0.096">
   <properties/>
-  <testcase name="englishAtBeforeAWebsite()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.064"/>
+  <testcase name="englishAtBeforeAWebsite()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.061"/>
   <testcase name="spokenAtBeforeWrittenDomain()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
   <testcase name="leavesOrdinaryAtAlone()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
-  <testcase name="keepsSentenceEndOutsideTheAddress()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
-  <testcase name="writtenAtSignWithSpaces()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.0"/>
+  <testcase name="keepsSentenceEndOutsideTheAddress()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.006"/>
+  <testcase name="writtenAtSignWithSpaces()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
   <testcase name="sentenceEndIsNoDot()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
-  <testcase name="twoAddresses()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
-  <testcase name="punktAsNoun()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
+  <testcase name="twoAddresses()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.0"/>
+  <testcase name="punktAsNoun()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.0"/>
   <testcase name="recognizerSpaceAfterTheDot()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
-  <testcase name="onlyAnAddress()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
-  <testcase name="spokenDots()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.001"/>
+  <testcase name="onlyAnAddress()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.0"/>
+  <testcase name="spokenDots()" classname="io.github.darthigi.dictatedroid.text.SpokenEmailAddressTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
