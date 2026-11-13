@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Voxscribe"
+rootProject.name = "DictateDroid"
 include(":app")

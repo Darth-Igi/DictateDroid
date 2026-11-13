@@ -1,9 +1,12 @@
+import com.android.build.api.artifact.SingleArtifact
+import javax.xml.parsers.DocumentBuilderFactory
+
 plugins {
     alias(libs.plugins.android.application)
 }
 
 android {
-    namespace = "org.y20k.voxscribe"
+    namespace = "io.github.darthigi.dictatedroid"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -11,11 +14,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.y20k.voxscribe"
+        applicationId = "io.github.darthigi.dictatedroid"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 1
+        versionName = "0.1.0"
 
         externalNativeBuild {
             cmake {
@@ -57,6 +60,11 @@ android {
             }
         }
     }
+    lint {
+        // A string missing in one language falls back to English at runtime — worth a
+        // warning, not a failed build. (Upstream ships partial et/de translations.)
+        warning += "MissingTranslation"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -71,4 +79,94 @@ dependencies {
     implementation(libs.androidx.preference)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.material)
+}
+
+// ---------------------------------------------------------------------------------------
+// Manifest policy guard — the hard requirement of this project.
+//
+// The voice never leaves the device, so the app must not be able to open a socket at all.
+// This task reads the *merged* manifest of every variant (i.e. including whatever a
+// dependency contributes) and fails the build unless
+//   - every requested permission is on the allow-list below, and
+//   - android:allowBackup is "false" (Android backup would ship app data to a cloud
+//     without the app holding INTERNET).
+// It is an allow-list on purpose: a new permission of any kind has to be added here by
+// hand. It runs as part of `check` and before every `assemble<Variant>`.
+// ---------------------------------------------------------------------------------------
+abstract class VerifyManifestPolicyTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:Input
+    abstract val allowedPermissions: SetProperty<String>
+
+    @get:Input
+    abstract val allowedPermissionSuffixes: SetProperty<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val document = factory.newDocumentBuilder().parse(mergedManifest.get().asFile)
+        val problems = mutableListOf<String>()
+        val found = sortedSetOf<String>()
+
+        for (tag in listOf("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m")) {
+            val nodes = document.getElementsByTagName(tag)
+            for (index in 0 until nodes.length) {
+                val element = nodes.item(index) as org.w3c.dom.Element
+                found += element.getAttributeNS(androidNs, "name")
+            }
+        }
+        for (permission in found) {
+            val allowed = permission in allowedPermissions.get() ||
+                allowedPermissionSuffixes.get().any { permission.endsWith(it) }
+            if (!allowed) problems += "permission not on the allow-list: $permission"
+        }
+
+        val applications = document.getElementsByTagName("application")
+        for (index in 0 until applications.length) {
+            val application = applications.item(index) as org.w3c.dom.Element
+            if (application.getAttributeNS(androidNs, "allowBackup") != "false") {
+                problems += "android:allowBackup must be \"false\""
+            }
+            if (application.getAttributeNS(androidNs, "usesCleartextTraffic") == "true") {
+                problems += "android:usesCleartextTraffic must not be enabled"
+            }
+        }
+
+        report.get().asFile.writeText(
+            "manifest: ${mergedManifest.get().asFile}\npermissions: ${found.joinToString()}\n" +
+                "problems: ${if (problems.isEmpty()) "none" else problems.joinToString("; ")}\n"
+        )
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Manifest policy violated (${mergedManifest.get().asFile}):\n" +
+                    problems.joinToString("\n") { "  - $it" } +
+                    "\nDictateDroid must never be able to reach a network. See NOTICE.md / README.md."
+            )
+        }
+        logger.lifecycle("Manifest policy OK — permissions: ${found.joinToString()}")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val verifyTask = tasks.register<VerifyManifestPolicyTask>("verify${variantName}ManifestPolicy") {
+            group = "verification"
+            description = "Fails if the merged ${variant.name} manifest requests anything but the allowed permissions."
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            allowedPermissions.set(setOf("android.permission.RECORD_AUDIO"))
+            // androidx.core adds a signature-level, app-private permission for unexported receivers
+            allowedPermissionSuffixes.set(setOf(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))
+            report.set(layout.buildDirectory.file("reports/manifest-policy/${variant.name}.txt"))
+        }
+        tasks.matching { it.name == "check" || it.name == "assemble$variantName" || it.name == "bundle$variantName" }
+            .configureEach { dependsOn(verifyTask) }
+    }
 }

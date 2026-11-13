@@ -1,8 +1,0 @@
-v1.0.2 - Boing Boom Tschak
-2026-09-02
-
-- added a space key to the input panel
-- hold the space key to insert a comma, period, question mark or exclamation mark
-- swipe sideways across the empty part of the panel to move the cursor
-- Voxscribe now shows up on the mic key of keyboards that have one
-- refreshed the launcher icon

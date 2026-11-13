@@ -1,10 +1,10 @@
-# Native build entry for Voxscribe.
+# Native build entry for DictateDroid.
 #
 # Builds the vendored whisper.cpp as shared libraries (libwhisper.so + the
 # ggml libs) plus libwhisper_jni.so, the thin JNI bridge behind WhisperBridge.kt.
 
 cmake_minimum_required(VERSION 3.22.1)
-project(voxscribe)
+project(dictatedroid)
 
 # Vendored whisper.cpp lives at the repo root under external/whisper.cpp.
 # From app/src/main/cpp that is four directories up.

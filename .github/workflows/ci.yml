@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Unit tests plus the manifest policy guard for every variant
+      # (verify<Variant>ManifestPolicy): fails on any permission outside the allow-list.
+      - name: Check (tests + manifest policy)
+        run: ./gradlew --no-daemon check
+
+      - name: Assemble debug APKs
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+      # Independent second check on the packaged APKs themselves.
+      - name: No network permission in the APKs
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          tools/check-apk-permissions.sh "$aapt2" app/build/outputs/apk/debug/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dictatedroid-debug-apks
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

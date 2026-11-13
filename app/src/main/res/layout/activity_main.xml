@@ -74,7 +74,7 @@
 
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/settings_container"
-            android:name="org.y20k.voxscribe.SettingsFragment"
+            android:name="io.github.darthigi.dictatedroid.SettingsFragment"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />

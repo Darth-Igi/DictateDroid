@@ -5,14 +5,14 @@
     Declares one voice subtype. overridesImplicitlyEnabledSubtype forces that
     subtype into the enabled-subtype list although it carries no user-selected
     locale - without it getShortcutInputMethodsAndSubtypes() never returns
-    Voxscribe and a keyboard's mic key stays hidden. isAuxiliary must stay
+    DictateDroid and a keyboard's mic key stays hidden. isAuxiliary must stay
     false: an enabled auxiliary subtype is filtered out of the input-method
-    picker, which hid Voxscribe from the keyboard switcher in 1.0.2.
+    picker, which hid DictateDroid from the keyboard switcher in 1.0.2.
     supportsSwitchingToNextInputMethod carries the handoff round trip. Keep the
     voice subtype first if further subtypes are ever added.
 -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="org.y20k.voxscribe.MainActivity"
+    android:settingsActivity="io.github.darthigi.dictatedroid.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
 
     <!-- imeSubtypeLocale is a fallback, not the fix: it keeps the legacy

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     input_view.xml
-    Voxscribe IME input panel. All controls are present; several start `gone` and
+    DictateDroid IME input panel. All controls are present; several start `gone` and
     are shown/wired in later iterations (recording indicator + countdown → P5,
     language switcher → P7.1, model warning → P7.2, punctuation row → the space-key
     popup task). InputViewLayoutHolder inflates this and wires the views by id

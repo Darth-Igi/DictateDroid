@@ -1,50 +1,71 @@
-README
-======
+# DictateDroid – Offline-Diktiertastatur für Android
 
-# Voxscribe - Offline Voice Input Keyboard
-<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/icon.png" width="192" />
+DictateDroid ist eine Sprach-Tastatur (Eingabemethode) für Android: Mikrofonknopf halten,
+sprechen, loslassen – der Text erscheint im aktiven Textfeld. Die Spracherkennung läuft
+vollständig auf dem Gerät mit [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und
+einer Modelldatei, die du selbst auswählst.
 
-**Version 1.0 ("Boing Boom Tschak")**
+**Stand:** früher Entwurf. Diktat (wortgenau) funktioniert wie in der Fork-Basis Voxscribe.
+Die Textlogik und die Schreibmodi nach dem Vorbild von Blitztext sind in Arbeit, siehe
+[Fahrplan](#fahrplan).
 
-Voxscribe is an offline voice-input keyboard (input method) for Android. Hold the mic button to record; your speech is transcribed entirely on-device with [whisper.cpp](https://github.com/ggerganov/whisper.cpp) using a Whisper model file you supply yourself, and the result is written into the focused text field.
+## Die Stimme verlässt nie das Gerät
 
-Voxscribe is free software. It is published under the [MIT open source license](https://opensource.org/licenses/MIT).
+Das ist die eine Anforderung, der sich alles andere unterordnet:
 
-## Setup
-Voxscribe does not ship a speech model. You download one yourself and point the app at it.
+- Die App hat **keine Netzwerk-Berechtigung** (kein `INTERNET`, kein
+  `ACCESS_NETWORK_STATE`). Sie kann technisch keine Verbindung öffnen. Die einzige
+  Berechtigung ist `RECORD_AUDIO`.
+- Keine Cloud-APIs, keine Telemetrie, keine Google-Dienste, kein Update-Check.
+- Modelle kommen ausschließlich per Dateiauswahl in die App.
+- Aufnahmen liegen nur im Arbeitsspeicher und werden nie auf die Platte geschrieben.
+- Android-Backup und Geräteübertragung sind abgeschaltet (`allowBackup="false"`), damit
+  auch darüber nichts in eine Cloud gelangt.
+- Diktierter Text wird nicht ins Systemprotokoll (logcat) geschrieben.
 
-1. Download a Whisper model file in GGML format from the Hugging Face repository [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp/tree/main):
-   - `ggml-base-q5_1.bin` (~60 MB), the recommended default
-   - `ggml-small-q5_1.bin` (~190 MB), better quality but slower
-   - `ggml-tiny-q5_1.bin` (~32 MB), for older or weak devices
+**Das wird erzwungen, nicht nur versprochen.** Der Gradle-Task
+`verify<Variante>ManifestPolicy` (in `app/build.gradle.kts`) liest das *gemergte* Manifest
+jeder Build-Variante – also einschließlich allem, was Abhängigkeiten beisteuern – und bricht
+den Build ab, sobald eine Berechtigung auftaucht, die nicht auf der Erlaubnisliste steht, oder
+`allowBackup` nicht `false` ist. Er läuft bei `check` und vor jedem `assemble`. Die CI prüft
+zusätzlich die fertigen APKs mit `aapt2` (`tools/check-apk-permissions.sh`).
 
-   Use a multilingual model only. The `.en` (English-only) variants break both language modes.
-2. Open Voxscribe, tap **Model file**, and pick the file you downloaded.
-3. Under **Setup**, tap **Enable Voxscribe keyboard** and turn Voxscribe on in the system keyboard settings.
-4. Under **Setup**, tap **Microphone permission** and allow recording. You can also grant it the first time you hold the mic button.
-5. In any text field, switch to Voxscribe with the keyboard's mic button or the system input-method switcher, then hold the mic button to record and release to insert the transcript.
+## Einrichtung
 
-## Features
-- Offline, on-device transcription, so nothing leaves your phone
-- Push-to-talk: hold to record, release to transcribe
-- Editing keys on the panel: backspace (tap for one character, hold to delete word by word) and space
-- Hold the space key to insert a comma, period, question mark or exclamation mark
-- Swipe sideways across the empty part of the panel to move the cursor, like sliding along a space bar
-- Double-tap the empty part of the panel to break the line, in fields that take more than one line
-- Two favourite languages to switch between on the panel, or automatic language detection
-- Light and dark themes, plus Material You dynamic colors
+1. Ein mehrsprachiges Whisper-Modell im GGML-Format besorgen (z. B. `ggml-base-q5_1.bin`
+   oder `ggml-small-q5_1.bin` aus dem Hugging-Face-Repository `ggerganov/whisper.cpp`) und
+   aufs Gerät kopieren. Keine `.en`-Variante.
+2. DictateDroid öffnen, **Modelldatei** antippen und die Datei auswählen.
+3. Unter **Einrichtung** die Tastatur aktivieren und die Mikrofonberechtigung erteilen.
+4. In einem Textfeld zu DictateDroid wechseln, Mikrofonknopf halten, sprechen, loslassen.
 
-## A word on privacy
-Voxscribe works entirely on your device. Your speech is recorded while you hold the mic button, transcribed locally by whisper.cpp. There is no web service behind Voxscribe. The Whisper model stays wherever you saved it. The only permission Voxscribe requests is microphone access, needed to record your voice. Voxscribe does not hold the `INTERNET` permission. It cannot transmit data.
-
-## Build from source
-Voxscribe bundles whisper.cpp as a git submodule, so clone with submodules included:
+## Aus dem Quelltext bauen
 
 ```
-git clone --recurse-submodules https://codeberg.org/y20k/voxscribe.git
+git clone --recurse-submodules https://github.com/Darth-Igi/DictateDroid.git
+cd DictateDroid
+./gradlew check :app:assembleDebug
 ```
 
-If you already cloned without them, run `git submodule update --init` once inside the project. A plain source archive (ZIP) does not include the submodule, and the native build then fails with a missing `external/whisper.cpp/CMakeLists.txt`. Building also needs the Android NDK and CMake, which Android Studio installs on first sync.
+Benötigt JDK 21 sowie Android-SDK (Plattform 37.1), NDK und CMake 3.22.1; Android Studio
+bzw. das Android-Gradle-Plugin installieren die fehlenden Teile beim ersten Build. Ohne
+Submodul schlägt der native Build mit fehlender `external/whisper.cpp/CMakeLists.txt` fehl
+(`git submodule update --init` holt es nach). Es entstehen getrennte APKs für `arm64-v8a`
+und `x86_64`.
 
-## Screenshots
-[<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/01.png" width="240">](https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/01.png) [<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/02.png" width="240">](https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/02.png) [<img src="https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/03.png" width="240">](https://codeberg.org/y20k/voxscribe/raw/branch/main/metadata/en-US/images/phoneScreenshots/03.png)
+## Fahrplan
+
+1. ✅ Fork aufsetzen, umbenennen, Manifest-Wächter in der CI
+2. Textlogik aus Blitztext nach Kotlin: Halluzinationsfilter, Uhrzeiten, E-Mail-Adressen,
+   Schweizer Schreibweise, Wörterbuch mit festen Ersetzungen, Einpassen am Cursor
+3. Lokales Sprachmodell (llama.cpp, GGUF per Dateiauswahl) für die Schreibmodi
+4. Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
+5. Später: Parakeet über sherpa-onnx, verschlüsselter Verlauf, eigene Modi, Audiodateien
+
+## Herkunft und Lizenz
+
+MIT-Lizenz, siehe `LICENSE`. DictateDroid ist ein Fork von
+[Voxscribe](https://codeberg.org/y20k/voxscribe) (MIT) und übernimmt Textlogik aus
+[Blitztext](https://github.com/cmagnussen/blitztext-app) (MIT). Es verwendet weder Namen
+noch Logos dieser Projekte und steht in keiner Verbindung zu ihnen. Einzelheiten und
+Lizenztexte: [`NOTICE.md`](NOTICE.md) und `licenses/`.

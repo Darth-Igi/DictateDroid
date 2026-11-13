@@ -90,7 +90,7 @@ static void fd_loader_close(void * ctx) {
    pointer — 0 on failure. Takes ownership of the fd: whisper calls the loader's close
    callback on both the success and the failure path. */
 extern "C" JNIEXPORT jlong JNICALL
-Java_org_y20k_voxscribe_WhisperBridge_nativeInit(JNIEnv * env, jobject thiz, jint fd) {
+Java_io_github_darthigi_dictatedroid_WhisperBridge_nativeInit(JNIEnv * env, jobject thiz, jint fd) {
     (void) env;
     (void) thiz;
     struct fd_loader_context loader_context = { fd, false };
@@ -108,7 +108,7 @@ Java_org_y20k_voxscribe_WhisperBridge_nativeInit(JNIEnv * env, jobject thiz, jin
    Returns bytes instead of a jstring because NewStringUTF expects modified UTF-8 and can
    abort on 4-byte UTF-8 sequences; the Kotlin side decodes with Charsets.UTF_8. */
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_org_y20k_voxscribe_WhisperBridge_nativeTranscribe(JNIEnv * env, jobject thiz, jlong context_ptr, jfloatArray samples, jstring language) {
+Java_io_github_darthigi_dictatedroid_WhisperBridge_nativeTranscribe(JNIEnv * env, jobject thiz, jlong context_ptr, jfloatArray samples, jstring language) {
     (void) thiz;
     struct whisper_context * context = (struct whisper_context *) context_ptr;
 
@@ -172,7 +172,7 @@ Java_org_y20k_voxscribe_WhisperBridge_nativeTranscribe(JNIEnv * env, jobject thi
 
 /* Frees the whisper context — safe to call with 0 (whisper_free is NULL-guarded) */
 extern "C" JNIEXPORT void JNICALL
-Java_org_y20k_voxscribe_WhisperBridge_nativeRelease(JNIEnv * env, jobject thiz, jlong context_ptr) {
+Java_io_github_darthigi_dictatedroid_WhisperBridge_nativeRelease(JNIEnv * env, jobject thiz, jlong context_ptr) {
     (void) env;
     (void) thiz;
     whisper_free((struct whisper_context *) context_ptr);
