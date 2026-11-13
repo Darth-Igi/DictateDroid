@@ -49,6 +49,18 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
 
+      # A green run that executed nothing would prove nothing: read the result files and
+      # insist on the whole suite having run without a failure.
+      - name: Count the tests that ran on the device
+        run: |
+          results=$(find app/build/outputs/androidTest-results -name 'TEST-*.xml')
+          [ -n "$results" ] || { echo "no result files found" >&2; exit 1; }
+          sum() { grep -ho "<testsuite [^>]*" $results | grep -o " $1=\"[0-9]*\"" | grep -o '[0-9]*' | paste -sd+ | bc; }
+          tests=$(sum tests); failures=$(sum failures); errors=$(sum errors); skipped=$(sum skipped)
+          echo "Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped"
+          echo "### Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped" >> "$GITHUB_STEP_SUMMARY"
+          [ "$tests" -ge 110 ] && [ "$failures" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$skipped" -eq 0 ]
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
