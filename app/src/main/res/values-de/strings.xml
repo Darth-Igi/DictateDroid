@@ -33,6 +33,33 @@
     <string name="model_info_dialog_message">DictateDroid benötigt eine Whisper-Modelldatei im GGML-Format. Erhältlich ist sie im Hugging-Face-Repository ggerganov/whisper.cpp:\n\n• ggml-base-q5_1.bin (~60 MB), empfohlen\n• ggml-small-q5_1.bin (~190 MB), bessere Qualität, aber langsamer\n• ggml-tiny-q5_1.bin (~32 MB), für ältere oder schwache Geräte\n\nNur ein mehrsprachiges Modell verwenden. Mit den .en-Varianten (nur Englisch) funktioniert keiner der beiden Sprachmodi.</string>
     <string name="model_info_open_button">Hugging Face öffnen</string>
     <string name="dialog_button_close">Schließen</string>
+    <string name="pref_text_category_title">Text</string>
+    <string name="pref_fit_insertion_title">An den umgebenden Text anpassen</string>
+    <string name="pref_fit_insertion_summary">Leerzeichen, Großschreibung und Schlusspunkt richten sich nach dem Text am Cursor. Passwortfelder werden nie ausgelesen.</string>
+    <string name="pref_remove_fillers_title">Füllwörter entfernen</string>
+    <string name="pref_remove_fillers_summary">Entfernt Verzögerungslaute wie „äh“ und „ähm“ sowie Stotterer.</string>
+    <string name="pref_german_variant_title">Schreibweise</string>
+    <string name="pref_german_variant_automatic_standard">Automatisch (Deutsch)</string>
+    <string name="pref_german_variant_automatic_swiss">Automatisch (Schweiz)</string>
+    <string name="pref_german_variant_standard">Deutsch</string>
+    <string name="pref_german_variant_swiss">Deutsch (Schweiz): ss, 12’500, CHF 23.50, «…»</string>
+    <string name="pref_custom_terms_title">Eigene Begriffe</string>
+    <string name="pref_custom_terms_dialog_message">Namen und Fachbegriffe in deiner Schreibweise, einer pro Zeile. Beispiel: HubSpot</string>
+    <string name="pref_custom_terms_summary_none">Noch keine Begriffe</string>
+    <plurals name="pref_custom_terms_summary_count">
+        <item quantity="one">%d Begriff</item>
+        <item quantity="other">%d Begriffe</item>
+    </plurals>
+    <string name="pref_correct_terms_title">Verhörte Begriffe korrigieren</string>
+    <string name="pref_correct_terms_summary">Wörter, die eindeutig einen deiner Begriffe meinen, bekommen dessen Schreibweise („Clawd“ wird „Claude“).</string>
+    <string name="pref_replacements_title">Feste Ersetzungen</string>
+    <string name="pref_replacements_dialog_message">Eine Regel pro Zeile: gesprochen = geschrieben. Beispiel: n acht n = n8n</string>
+    <string name="pref_replacements_summary_none">Noch keine Ersetzungen</string>
+    <plurals name="pref_replacements_summary_count">
+        <item quantity="one">%d Ersetzung</item>
+        <item quantity="other">%d Ersetzungen</item>
+    </plurals>
+
     <string name="pref_setup_category_title">Einrichtung</string>
     <string name="pref_enable_keyboard_title">DictateDroid-Tastatur aktivieren</string>
     <string name="pref_enable_keyboard_summary">Systemeinstellungen für Tastaturen öffnen, um DictateDroid einzuschalten</string>

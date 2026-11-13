@@ -47,6 +47,9 @@ import io.github.darthigi.dictatedroid.helpers.AppThemeHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.helpers.RecorderHelper
+import io.github.darthigi.dictatedroid.text.HallucinationFilter
+import io.github.darthigi.dictatedroid.text.InsertionFitter
+import io.github.darthigi.dictatedroid.text.SensitiveField
 import io.github.darthigi.dictatedroid.ui.InputViewLayoutHolder
 
 
@@ -55,6 +58,9 @@ private const val NO_SPEECH_FEEDBACK_MILLIS: Long = 1500L
 
 /* Pause between word deletions while backspace stays held */
 private const val WORD_DELETE_REPEAT_MILLIS: Long = 750L
+
+/* How much text around the cursor a dictation is fitted to (spaces, capitals, final period) */
+private const val INSERTION_CONTEXT_CHARS: Int = 64
 
 /* How far before the cursor a word delete looks for the word boundary */
 private const val WORD_DELETE_LOOKBACK_CHARS: Int = 256
@@ -397,15 +403,21 @@ class VoiceInputService: InputMethodService () {
         // set when inference ran but produced no usable text — the hint is shown once the busy state clears
         var recognizedNothing = false
         try {
+            // an accidental tap: a short recording without a stretch of speech — skip the model, whisper would
+            // only invent a "Thank you." for it
+            if (HallucinationFilter.isAccidentalRecording(samples)) {
+                recognizedNothing = true
+            }
             // loads lazily on first use, reuses the resident model, reloads if the picked model changed;
             // false means the model is no longer usable — handled in the else branch below
-            if (WhisperBridge.ensureModelLoaded(this)) {
+            else if (WhisperBridge.ensureModelLoaded(this)) {
                 // null (auto mode) enables whisper's auto-detection; otherwise the active favourite ISO code
-                val transcript: String? = WhisperBridge.transcribe(samples, resolveTranscriptionLanguage())
+                val language: String? = resolveTranscriptionLanguage()
+                val transcript: String? = WhisperBridge.transcribe(samples, language)
                 if (transcript != null) {
                     // never log dictated text: logcat is readable by adb and by apps holding READ_LOGS
                     Log.i(TAG, "Transcript produced (${transcript.length} chars).")
-                    recognizedNothing = !commitTranscript(transcript)
+                    recognizedNothing = !commitTranscript(transcript, samples, language)
                 }
             } else {
                 // the model became unusable since the panel last checked (e.g. the file vanished) — warn and drop the
@@ -450,6 +462,11 @@ class VoiceInputService: InputMethodService () {
        (space or newline) between the remaining text and the cursor; returns whether anything was deleted */
     private fun deletePreviousWord(): Boolean {
         val inputConnection = currentInputConnection ?: return false
+        // a password field is never read: delete one character per repeat instead of a word
+        if (isSensitiveField()) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            return true
+        }
         val before: CharSequence = inputConnection.getTextBeforeCursor(WORD_DELETE_LOOKBACK_CHARS, 0) ?: return false
         // walk back over the trailing whitespace, the word, then the separator run before the word
         var index: Int = before.length
@@ -467,14 +484,38 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Runs the transcript through the V2 processor seam and commits it at the cursor; returns whether anything was committed */
-    private fun commitTranscript(transcript: String): Boolean {
-        val text: String = TranscriptProcessor.process(transcript)
+    /* True when the focused field must not be read: a password field, or one whose app asks keyboards not to
+       learn from it (incognito tabs). Then nothing before or after the cursor is ever requested. */
+    private fun isSensitiveField(): Boolean {
+        val editorInfo = currentInputEditorInfo ?: return true
+        return SensitiveField.isSensitive(editorInfo.inputType, editorInfo.imeOptions)
+    }
+
+
+    /* Cleans the transcript (invented text, fillers, dictionary, e-mail addresses, times) and commits it at the
+       cursor, fitted to the text around it; returns whether anything was committed */
+    private fun commitTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
+        val spoken: String = TranscriptProcessor.withoutHallucinations(transcript, samples)
         // empty or whitespace-only means nothing was recognized — commit nothing; the caller shows a subtle hint instead
-        if (text.isBlank()) return false
+        if (spoken.isBlank()) return false
         // currentInputConnection is null when the field is gone (e.g. the user left mid-transcription) — commits nothing
-        // append a trailing space so consecutive dictations don't run together
-        currentInputConnection?.commitText("$text ", 1)
+        val inputConnection = currentInputConnection ?: return true
+        if (isSensitiveField()) {
+            // a password field is never read and gets exactly what was said: no clean-up, no added space
+            inputConnection.commitText(spoken.trim(), 1)
+            return true
+        }
+        val text: String = TranscriptProcessor.process(spoken, language)
+        if (text.isBlank()) return false
+        if (PreferencesHelper.loadFitInsertion()) {
+            // spaces, capitals and the final period follow the text around the cursor
+            val before: String = inputConnection.getTextBeforeCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
+            val after: String = inputConnection.getTextAfterCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
+            inputConnection.commitText(InsertionFitter.fit(text, before, after), 1)
+        } else {
+            // append a trailing space so consecutive dictations don't run together
+            inputConnection.commitText("$text ", 1)
+        }
         return true
     }
 
@@ -597,6 +638,11 @@ class VoiceInputService: InputMethodService () {
     private fun commitPunctuation(key: TextView?) {
         if (key == null) return
         val inputConnection = currentInputConnection ?: return
+        // a password field is never read and gets the bare character, without the space that follows elsewhere
+        if (isSensitiveField()) {
+            inputConnection.commitText(key.text, 1)
+            return
+        }
         // one plain space only: a newline, any other whitespace, or an empty field is left alone
         val before: CharSequence? = inputConnection.getTextBeforeCursor(1, 0)
         val swallowSpace: Boolean = before?.length == 1 && before[0] == ' '

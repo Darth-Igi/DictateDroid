@@ -107,4 +107,34 @@ object PreferencesHelper {
         return sharedPreferences.getString(Keys.PREF_MODEL_DISPLAY_NAME, "") ?: ""
     }
 
+    /* Loads whether hesitation sounds ("äh", "ähm") are removed from a transcript */
+    fun loadRemoveFillerWords(): Boolean {
+        return sharedPreferences.getBoolean(Keys.PREF_REMOVE_FILLER_WORDS, Keys.DEFAULT_REMOVE_FILLER_WORDS)
+    }
+
+    /* Loads whether misheard words are corrected to the user's custom terms */
+    fun loadCorrectCustomTerms(): Boolean {
+        return sharedPreferences.getBoolean(Keys.PREF_CORRECT_CUSTOM_TERMS, Keys.DEFAULT_CORRECT_CUSTOM_TERMS)
+    }
+
+    /* Loads whether a dictation is fitted to the text around the cursor (spaces, capitals) */
+    fun loadFitInsertion(): Boolean {
+        return sharedPreferences.getBoolean(Keys.PREF_FIT_INSERTION, Keys.DEFAULT_FIT_INSERTION)
+    }
+
+    /* Loads how German is written: "automatic", "standard" or "swiss" (GermanVariant raw values) */
+    fun loadGermanVariant(): String {
+        return sharedPreferences.getString(Keys.PREF_GERMAN_VARIANT, null) ?: "automatic"
+    }
+
+    /* Loads the custom terms as the text the user edits: one term per line */
+    fun loadCustomTermsText(): String {
+        return sharedPreferences.getString(Keys.PREF_CUSTOM_TERMS, "") ?: ""
+    }
+
+    /* Loads the fixed replacements as the text the user edits: one "spoken = written" rule per line */
+    fun loadReplacementsText(): String {
+        return sharedPreferences.getString(Keys.PREF_REPLACEMENTS, "") ?: ""
+    }
+
 }

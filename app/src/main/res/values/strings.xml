@@ -47,6 +47,34 @@
     <string name="model_info_open_button">Open Hugging Face</string>
     <string name="dialog_button_close">Close</string>
 
+    <!-- settings: text clean-up -->
+    <string name="pref_text_category_title">Text</string>
+    <string name="pref_fit_insertion_title">Fit to surrounding text</string>
+    <string name="pref_fit_insertion_summary">Spaces, capital letters and the final period follow the text around the cursor. Password fields are never read.</string>
+    <string name="pref_remove_fillers_title">Remove filler sounds</string>
+    <string name="pref_remove_fillers_summary">Drops hesitation sounds such as “uh” and “um” and repeated stutters.</string>
+    <string name="pref_german_variant_title">German spelling</string>
+    <string name="pref_german_variant_automatic_standard">Automatic (Germany/Austria)</string>
+    <string name="pref_german_variant_automatic_swiss">Automatic (Switzerland)</string>
+    <string name="pref_german_variant_standard">Germany/Austria</string>
+    <string name="pref_german_variant_swiss">Switzerland (ss, 12’500, CHF 23.50, «…»)</string>
+    <string name="pref_custom_terms_title">Custom terms</string>
+    <string name="pref_custom_terms_dialog_message">Names and terms spelled your way, one per line. Example: HubSpot</string>
+    <string name="pref_custom_terms_summary_none">No terms yet</string>
+    <plurals name="pref_custom_terms_summary_count">
+        <item quantity="one">%d term</item>
+        <item quantity="other">%d terms</item>
+    </plurals>
+    <string name="pref_correct_terms_title">Correct misheard terms</string>
+    <string name="pref_correct_terms_summary">Words that clearly mean one of your terms get its spelling (“Clawd” becomes “Claude”).</string>
+    <string name="pref_replacements_title">Fixed replacements</string>
+    <string name="pref_replacements_dialog_message">One rule per line: spoken = written. Example: n acht n = n8n</string>
+    <string name="pref_replacements_summary_none">No replacements yet</string>
+    <plurals name="pref_replacements_summary_count">
+        <item quantity="one">%d replacement</item>
+        <item quantity="other">%d replacements</item>
+    </plurals>
+
     <!-- settings: setup (enable DictateDroid as a keyboard, switch to it, and grant microphone access) -->
     <string name="pref_setup_category_title">Setup</string>
     <string name="pref_enable_keyboard_title">Enable DictateDroid keyboard</string>

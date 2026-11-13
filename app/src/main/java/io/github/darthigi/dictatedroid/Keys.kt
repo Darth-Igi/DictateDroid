@@ -33,7 +33,17 @@ object Keys {
     const val PREF_MODEL_DISPLAY_NAME: String = "prefModelDisplayName"
     const val PREF_PANEL_GESTURES: String = "prefPanelGestures"
 
+    const val PREF_REMOVE_FILLER_WORDS: String = "prefRemoveFillerWords"
+    const val PREF_CORRECT_CUSTOM_TERMS: String = "prefCorrectCustomTerms"
+    const val PREF_FIT_INSERTION: String = "prefFitInsertion"
+    const val PREF_GERMAN_VARIANT: String = "prefGermanVariant"
+    const val PREF_CUSTOM_TERMS: String = "prefCustomTerms"
+    const val PREF_REPLACEMENTS: String = "prefReplacements"
+
     // preference defaults
+    const val DEFAULT_REMOVE_FILLER_WORDS: Boolean = true
+    const val DEFAULT_CORRECT_CUSTOM_TERMS: Boolean = true
+    const val DEFAULT_FIT_INSERTION: Boolean = true
     const val DEFAULT_AUTO_DETECT_LANGUAGE: Boolean = false
     const val DEFAULT_PANEL_GESTURES: Boolean = true
     const val DEFAULT_LANGUAGE_ONE: String = "en"

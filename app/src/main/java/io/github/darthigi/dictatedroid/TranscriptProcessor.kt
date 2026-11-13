@@ -14,16 +14,43 @@
 
 package io.github.darthigi.dictatedroid
 
+import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
+import io.github.darthigi.dictatedroid.text.DictionaryText
+import io.github.darthigi.dictatedroid.text.GermanVariant
+import io.github.darthigi.dictatedroid.text.HallucinationFilter
+import io.github.darthigi.dictatedroid.text.TranscriptPostProcessor
+import java.util.Locale
+
 
 /*
  * TranscriptProcessor object
  */
 object TranscriptProcessor {
 
-    /* Processes a raw transcript before it is committed to the focused field.
-       V1: pass-through — returns the input unchanged. This is the single insertion
-       seam for V2 post-processing (punctuation, formatting, translation): add
-       transforms here, nowhere else. */
-    fun process(transcript: String): String = transcript
+    /* Drops text the speech model invented on a recording without speech ("Thank you.", subtitle
+       credits). Returns the remaining text, empty when nothing real was said. */
+    fun withoutHallucinations(transcript: String, samples: FloatArray): String {
+        val longestVoicedRun: Double = HallucinationFilter.longestVoicedRun(samples)
+        return HallucinationFilter.whisperText(transcript, longestVoicedRun) ?: ""
+    }
+
+    /* Cleans a transcript before it is committed to the focused field: hesitation sounds, the user's fixed
+       replacements and custom terms, dictated e-mail addresses and times, stutters, and Swiss spelling if set.
+       This is the single insertion seam for text post-processing — all of it lives in the :textlogic module
+       (ported from Blitztext), which has no Android dependency and is covered by unit tests.
+       language is the ISO code the dictation was transcribed in, or null when whisper detected it itself. */
+    fun process(transcript: String, language: String?): String {
+        val systemLocale: Locale = Locale.getDefault()
+        val variant: GermanVariant = GermanVariant.fromRawValue(PreferencesHelper.loadGermanVariant())
+        val postProcessor = TranscriptPostProcessor(
+            customTerms = DictionaryText.parseTerms(PreferencesHelper.loadCustomTermsText()),
+            replacements = DictionaryText.parseReplacements(PreferencesHelper.loadReplacementsText()),
+            correctCustomTerms = PreferencesHelper.loadCorrectCustomTerms(),
+            removeFillerWords = PreferencesHelper.loadRemoveFillerWords(),
+            language = language ?: TranscriptPostProcessor.automaticLanguage,
+            swissSpelling = variant.isSwiss(systemIsSwiss = GermanVariant.isSwiss(systemLocale, listOf(systemLocale.toLanguageTag())))
+        )
+        return postProcessor.process(transcript)
+    }
 
 }

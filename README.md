@@ -56,11 +56,11 @@ und `x86_64`.
 ## Fahrplan
 
 1. ✅ Fork aufsetzen, umbenennen, Manifest-Wächter in der CI
-2. Textlogik aus Blitztext nach Kotlin: Halluzinationsfilter, Uhrzeiten, E-Mail-Adressen,
+2. ✅ Textlogik aus Blitztext nach Kotlin (Modul `textlogic`): Halluzinationsfilter, Uhrzeiten, E-Mail-Adressen,
    Schweizer Schreibweise, Wörterbuch mit festen Ersetzungen, Einpassen am Cursor
 3. Lokales Sprachmodell (llama.cpp, GGUF per Dateiauswahl) für die Schreibmodi
 4. Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
-5. Später: Parakeet über sherpa-onnx, verschlüsselter Verlauf, eigene Modi, Audiodateien
+5. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), Parakeet über sherpa-onnx, verschlüsselter Verlauf, eigene Modi, Audiodateien
 
 ## Herkunft und Lizenz
 

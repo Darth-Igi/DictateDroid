@@ -26,12 +26,15 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.text.InputType
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -42,6 +45,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.darthigi.dictatedroid.helpers.AppThemeHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
+import io.github.darthigi.dictatedroid.text.DictionaryText
+import io.github.darthigi.dictatedroid.text.GermanVariant
 import java.util.Locale
 
 
@@ -212,8 +217,90 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         modelCategory.addPreference(modelInfo)
 
-        // A future "Post-processing" category (V2 seam) slots in here, below the
-        // speech-recognition category — see PROJECT_BRIEF "Future work". Not built in V1.
+        // category: text clean-up — everything TranscriptProcessor applies before a dictation is inserted
+        val textCategory = PreferenceCategory(context).apply {
+            title = getString(R.string.pref_text_category_title)
+        }
+        screen.addPreference(textCategory)
+
+        val fitInsertion = SwitchPreferenceCompat(context).apply {
+            key = Keys.PREF_FIT_INSERTION
+            title = getString(R.string.pref_fit_insertion_title)
+            summary = getString(R.string.pref_fit_insertion_summary)
+            isIconSpaceReserved = true
+            setDefaultValue(Keys.DEFAULT_FIT_INSERTION)
+        }
+        textCategory.addPreference(fitInsertion)
+
+        val removeFillerWords = SwitchPreferenceCompat(context).apply {
+            key = Keys.PREF_REMOVE_FILLER_WORDS
+            title = getString(R.string.pref_remove_fillers_title)
+            summary = getString(R.string.pref_remove_fillers_summary)
+            isIconSpaceReserved = true
+            setDefaultValue(Keys.DEFAULT_REMOVE_FILLER_WORDS)
+        }
+        textCategory.addPreference(removeFillerWords)
+
+        // spelling: follow the device region, or force German (Germany/Austria) or Swiss spelling
+        val systemIsSwiss: Boolean = GermanVariant.isSwiss(Locale.getDefault(), listOf(Locale.getDefault().toLanguageTag()))
+        val germanVariant = ListPreference(context).apply {
+            key = Keys.PREF_GERMAN_VARIANT
+            title = getString(R.string.pref_german_variant_title)
+            isIconSpaceReserved = true
+            entries = arrayOf(
+                getString(if (systemIsSwiss) R.string.pref_german_variant_automatic_swiss else R.string.pref_german_variant_automatic_standard),
+                getString(R.string.pref_german_variant_standard),
+                getString(R.string.pref_german_variant_swiss)
+            )
+            entryValues = GermanVariant.entries.map { it.rawValue }.toTypedArray()
+            setDefaultValue(GermanVariant.AUTOMATIC.rawValue)
+            summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+        }
+        textCategory.addPreference(germanVariant)
+
+        // dictionary: custom terms, one per line
+        val customTerms = EditTextPreference(context).apply {
+            key = Keys.PREF_CUSTOM_TERMS
+            title = getString(R.string.pref_custom_terms_title)
+            dialogTitle = getString(R.string.pref_custom_terms_title)
+            dialogMessage = getString(R.string.pref_custom_terms_dialog_message)
+            isIconSpaceReserved = true
+            setDefaultValue("")
+            setOnBindEditTextListener { editText -> configureDictionaryEditor(editText) }
+            summaryProvider = Preference.SummaryProvider<EditTextPreference> { preference ->
+                val count: Int = DictionaryText.parseTerms(preference.text ?: "").size
+                if (count == 0) getString(R.string.pref_custom_terms_summary_none)
+                else resources.getQuantityString(R.plurals.pref_custom_terms_summary_count, count, count)
+            }
+        }
+        textCategory.addPreference(customTerms)
+
+        // fuzzy correction towards the custom terms can be switched off; exact replacements below always apply
+        val correctCustomTerms = SwitchPreferenceCompat(context).apply {
+            key = Keys.PREF_CORRECT_CUSTOM_TERMS
+            title = getString(R.string.pref_correct_terms_title)
+            summary = getString(R.string.pref_correct_terms_summary)
+            isIconSpaceReserved = true
+            setDefaultValue(Keys.DEFAULT_CORRECT_CUSTOM_TERMS)
+        }
+        textCategory.addPreference(correctCustomTerms)
+
+        // dictionary: fixed replacements, one "spoken = written" rule per line
+        val replacements = EditTextPreference(context).apply {
+            key = Keys.PREF_REPLACEMENTS
+            title = getString(R.string.pref_replacements_title)
+            dialogTitle = getString(R.string.pref_replacements_title)
+            dialogMessage = getString(R.string.pref_replacements_dialog_message)
+            isIconSpaceReserved = true
+            setDefaultValue("")
+            setOnBindEditTextListener { editText -> configureDictionaryEditor(editText) }
+            summaryProvider = Preference.SummaryProvider<EditTextPreference> { preference ->
+                val count: Int = DictionaryText.parseReplacements(preference.text ?: "").size
+                if (count == 0) getString(R.string.pref_replacements_summary_none)
+                else resources.getQuantityString(R.plurals.pref_replacements_summary_count, count, count)
+            }
+        }
+        textCategory.addPreference(replacements)
 
         // category: setup — enable DictateDroid and switch to it
         val setupCategory = PreferenceCategory(context).apply {
@@ -347,6 +434,16 @@ class SettingsFragment: PreferenceFragmentCompat () {
             else -> updateModelSummary()
         }
     }
+
+    /* Makes a dictionary editor a plain multi-line field: no auto-correction or suggestions, which would
+       "fix" the very spellings the user is entering */
+    private fun configureDictionaryEditor(editText: EditText) {
+        editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        editText.minLines = 4
+        editText.setHorizontallyScrolling(false)
+        editText.setSelection(editText.text.length)
+    }
+
 
     /* Shows a dialog with Whisper model download guidance */
     private fun showModelInfoDialog() {
