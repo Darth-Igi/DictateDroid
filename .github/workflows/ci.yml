@@ -42,3 +42,6 @@ jobs:
           name: dictatedroid-debug-apks
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  device-tests:
+    uses: ./.github/workflows/device-tests.yml

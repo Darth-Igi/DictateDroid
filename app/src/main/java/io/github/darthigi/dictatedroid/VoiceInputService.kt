@@ -35,6 +35,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.darthigi.dictatedroid.helpers.AppThemeHelper
+import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.helpers.RecorderHelper
@@ -425,6 +427,12 @@ class VoiceInputService: InputMethodService () {
                 modelUsable = false
                 showModelWarning()
             }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            // an unexpected failure must not take the keyboard down with it — record it for the settings screen
+            CrashLogHelper.record("Transcription failed", exception)
+            recognizedNothing = true
         } finally {
             showBusyState(false)
         }
@@ -495,6 +503,22 @@ class VoiceInputService: InputMethodService () {
     /* Cleans the transcript (invented text, fillers, dictionary, e-mail addresses, times) and commits it at the
        cursor, fitted to the text around it; returns whether anything was committed */
     private fun commitTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
+        // A dictation is never lost: should any step of the clean-up fail, the text goes in exactly as whisper
+        // wrote it, and the error is kept for the settings screen.
+        return try {
+            commitCleanedTranscript(transcript, samples, language)
+        } catch (exception: Exception) {
+            CrashLogHelper.record("Text clean-up failed, inserted the plain transcript", exception)
+            val plain: String = transcript.trim()
+            if (plain.isEmpty()) return false
+            currentInputConnection?.commitText("$plain ", 1)
+            true
+        }
+    }
+
+
+    /* The regular path of commitTranscript: clean, fit, commit */
+    private fun commitCleanedTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
         val spoken: String = TranscriptProcessor.withoutHallucinations(transcript, samples)
         // empty or whitespace-only means nothing was recognized — commit nothing; the caller shows a subtle hint instead
         if (spoken.isBlank()) return false
@@ -507,15 +531,17 @@ class VoiceInputService: InputMethodService () {
         }
         val text: String = TranscriptProcessor.process(spoken, language)
         if (text.isBlank()) return false
-        if (PreferencesHelper.loadFitInsertion()) {
+        // compute the fitted text first, commit once: a failure above leaves the field untouched for the fallback
+        val fitted: String = if (PreferencesHelper.loadFitInsertion()) {
             // spaces, capitals and the final period follow the text around the cursor
             val before: String = inputConnection.getTextBeforeCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
             val after: String = inputConnection.getTextAfterCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
-            inputConnection.commitText(InsertionFitter.fit(text, before, after), 1)
+            InsertionFitter.fit(text, before, after)
         } else {
             // append a trailing space so consecutive dictations don't run together
-            inputConnection.commitText("$text ", 1)
+            "$text "
         }
+        inputConnection.commitText(fitted, 1)
         return true
     }
 

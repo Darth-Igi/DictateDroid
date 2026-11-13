@@ -86,4 +86,8 @@
     <string name="descr_punctuation_key_period">Punkt einfügen</string>
     <string name="descr_punctuation_key_question">Fragezeichen einfügen</string>
     <string name="descr_punctuation_key_exclamation">Ausrufezeichen einfügen</string>
+    <string name="pref_last_error_title">Letzter Fehler</string>
+    <string name="pref_last_error_summary">Etwas ist schiefgegangen. Antippen, um die Details zu lesen und zu kopieren. Sie enthalten keinen diktierten Text und bleiben auf diesem Gerät.</string>
+    <string name="last_error_copy_button">Kopieren</string>
+    <string name="last_error_delete_button">Löschen</string>
 </resources>

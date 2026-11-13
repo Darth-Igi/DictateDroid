@@ -231,8 +231,11 @@ class TranscriptPostProcessorTest {
         }
         assertTrue(result.startsWith(corrected), result.take(300))
         // The original allows 5 s unoptimized and 50 ms optimized; quadratic matching would
-        // take far longer. One second leaves room for a slow CI machine.
-        assertTrue(elapsed.inWholeMilliseconds < 1_000, "took $elapsed")
+        // take far longer. One second leaves room for a slow CI machine; an emulator without
+        // a warmed-up compiler gets the original's unoptimized budget.
+        val onAndroid = System.getProperty("java.vm.name")?.contains("Dalvik", ignoreCase = true) == true
+        val budgetMillis = if (onAndroid) 5_000 else 1_000
+        assertTrue(elapsed.inWholeMilliseconds < budgetMillis, "took $elapsed")
     }
 
     // --- Replacements ---

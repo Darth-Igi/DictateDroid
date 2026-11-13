@@ -17,8 +17,10 @@ android {
         applicationId = "io.github.darthigi.dictatedroid"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         externalNativeBuild {
             cmake {
@@ -80,6 +82,17 @@ android {
         // warning, not a failed build. (Upstream ships partial et/de translations.)
         warning += "MissingTranslation"
     }
+    buildFeatures {
+        buildConfig = true
+    }
+    // The text logic is tested twice: on the JVM (:textlogic:test) and, with the very same test
+    // sources, on a real Android runtime (connectedDebugAndroidTest). Android's regex engine is
+    // not the JVM's; version 0.1.0 crashed on exactly such a difference.
+    sourceSets {
+        getByName("androidTest") {
+            kotlin.srcDir(rootProject.file("textlogic/src/test/kotlin"))
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -88,6 +101,9 @@ android {
 
 dependencies {
     implementation(project(":textlogic"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlin.test.junit)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)

@@ -43,6 +43,7 @@ import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.darthigi.dictatedroid.helpers.AppThemeHelper
+import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.text.DictionaryText
@@ -378,6 +379,20 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         aboutCategory.addPreference(appVersion)
 
+        // last error: only there when something went wrong — lets a tester read and copy it without adb
+        val lastError = Preference(context).apply {
+            title = getString(R.string.pref_last_error_title)
+            summary = getString(R.string.pref_last_error_summary)
+            setIcon(R.drawable.ic_warning_24)
+            isPersistent = false
+            isVisible = CrashLogHelper.read() != null
+            setOnPreferenceClickListener { preference ->
+                showLastErrorDialog(preference)
+                true
+            }
+        }
+        aboutCategory.addPreference(lastError)
+
 
         preferenceScreen = screen
     }
@@ -442,6 +457,29 @@ class SettingsFragment: PreferenceFragmentCompat () {
         editText.minLines = 4
         editText.setHorizontallyScrolling(false)
         editText.setSelection(editText.text.length)
+    }
+
+
+    /* Shows the last recorded error with actions to copy or delete it */
+    private fun showLastErrorDialog(preference: Preference) {
+        val context = requireContext()
+        val errorText: String = CrashLogHelper.read() ?: return
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.pref_last_error_title)
+            .setMessage(errorText)
+            .setPositiveButton(R.string.last_error_copy_button) { _, _ ->
+                val clipboardManager: ClipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboardManager.setPrimaryClip(ClipData.newPlainText(getString(R.string.pref_last_error_title), errorText))
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    Toast.makeText(context, R.string.toast_message_copied_to_clipboard, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNeutralButton(R.string.last_error_delete_button) { _, _ ->
+                CrashLogHelper.clear()
+                preference.isVisible = false
+            }
+            .setNegativeButton(R.string.dialog_button_close, null)
+            .show()
     }
 
 

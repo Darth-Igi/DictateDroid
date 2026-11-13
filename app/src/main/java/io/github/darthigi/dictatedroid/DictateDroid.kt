@@ -17,6 +17,7 @@ package io.github.darthigi.dictatedroid
 import android.app.Application
 import android.util.Log
 import io.github.darthigi.dictatedroid.helpers.AppThemeHelper
+import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper.initPreferences
 
@@ -33,6 +34,8 @@ class DictateDroid: Application () {
     /* Implements onCreate */
     override fun onCreate() {
         super.onCreate()
+        // first of all: keep the last error readable from the settings (there is no adb on a test phone)
+        CrashLogHelper.install(this)
         Log.v(TAG, "DictateDroid application started.")
         initPreferences()
 
