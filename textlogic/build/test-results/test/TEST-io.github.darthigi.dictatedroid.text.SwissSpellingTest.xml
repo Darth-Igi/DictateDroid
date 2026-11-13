@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="io.github.darthigi.dictatedroid.text.SwissSpellingTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-11-13T07:40:01.857Z" hostname="vm" time="0.038">
+<testsuite name="io.github.darthigi.dictatedroid.text.SwissSpellingTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-11-13T07:43:16.425Z" hostname="vm" time="0.04">
   <properties/>
-  <testcase name="quotationMarks()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.006"/>
+  <testcase name="quotationMarks()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.009"/>
   <testcase name="amountsGetADecimalPointInAnyCurrency()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.007"/>
-  <testcase name="numbersFromFiveDigitsGetAnApostrophe()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.002"/>
+  <testcase name="numbersFromFiveDigitsGetAnApostrophe()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
   <testcase name="writingModesGetTheSwissRules()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
   <testcase name="accountNumbersStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
   <testcase name="germanAndAustrianSetupsAreNotSwiss()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.002"/>
   <testcase name="labels()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
   <testcase name="sharpS()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
-  <testcase name="englishKeepsNumbersAndQuotes()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
-  <testcase name="setupsAutomaticCovers()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.003"/>
-  <testcase name="fourDigitNumbersStayTogether()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
+  <testcase name="englishKeepsNumbersAndQuotes()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
+  <testcase name="setupsAutomaticCovers()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
+  <testcase name="fourDigitNumbersStayTogether()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
   <testcase name="defaultIsAutomatic()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
-  <testcase name="amountsWithoutSeparators()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
-  <testcase name="postcodesStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
+  <testcase name="amountsWithoutSeparators()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.002"/>
+  <testcase name="postcodesStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
   <testcase name="versionNumbersStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
-  <testcase name="phoneNumbersStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
-  <testcase name="decimalCommaStaysOutsideAmounts()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
+  <testcase name="phoneNumbersStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.001"/>
+  <testcase name="decimalCommaStaysOutsideAmounts()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
   <testcase name="meetingSummaryGetsTheSwissStep()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.002"/>
   <testcase name="yearsTimesAndDatesStay()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
   <testcase name="automaticFollowsTheSystem()" classname="io.github.darthigi.dictatedroid.text.SwissSpellingTest" time="0.0"/>
