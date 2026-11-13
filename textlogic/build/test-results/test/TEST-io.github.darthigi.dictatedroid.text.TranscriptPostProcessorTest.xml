@@ -1,49 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" tests="43" skipped="0" failures="0" errors="0" timestamp="2026-11-13T07:43:16.466Z" hostname="vm" time="0.114">
+<testsuite name="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" tests="43" skipped="0" failures="0" errors="0" timestamp="2026-11-13T07:45:58.707Z" hostname="vm" time="0.137">
   <properties/>
-  <testcase name="fixesMisheardSingleWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.004"/>
-  <testcase name="germanAndAustrianTextStaysExactly()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="mergesMultiWordArtifacts()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="fixesMisheardSingleWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.005"/>
+  <testcase name="germanAndAustrianTextStaysExactly()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="mergesMultiWordArtifacts()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
   <testcase name="keepsPunctuationAroundCorrections()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
-  <testcase name="digitsAreNeverGuessed()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="handlesUmlautsAndSharpS()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="appliesReplacements()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
-  <testcase name="leavesTextWithoutMatchesUntouched()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
+  <testcase name="digitsAreNeverGuessed()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="handlesUmlautsAndSharpS()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
+  <testcase name="appliesReplacements()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.004"/>
+  <testcase name="leavesTextWithoutMatchesUntouched()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="keepsShortAndCommonWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.003"/>
   <testcase name="keepsWhitespaceAroundCorrections()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="replacementsWorkWithCorrectionDisabled()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="fillerListsDependOnLanguage()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.004"/>
+  <testcase name="fillerListsDependOnLanguage()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.005"/>
   <testcase name="prefersLongerSpanOnEqualScores()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="editDistanceCountsNeighbourSwapsOnce()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="stuttersKeepDeliberateRepetition()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
-  <testcase name="correctionCanBeDisabled()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="keepsOtherWordsBuiltOnATerm()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="fuzzyMatchesSkipKnownWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
+  <testcase name="editDistanceCountsNeighbourSwapsOnce()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
+  <testcase name="stuttersKeepDeliberateRepetition()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.004"/>
+  <testcase name="correctionCanBeDisabled()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
+  <testcase name="keepsOtherWordsBuiltOnATerm()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
+  <testcase name="fuzzyMatchesSkipKnownWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.003"/>
   <testcase name="postProcessorEndsWithTheSwissStep()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="thresholdLeavesMarginOnBothSides()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="thresholdLeavesMarginOnBothSides()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
   <testcase name="termSimilarityScale()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="colognePhoneticsReferenceExamples()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="automaticLanguageResolvesGermanForTimesAndFillers()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
+  <testcase name="automaticLanguageResolvesGermanForTimesAndFillers()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="keepsRealDictionaryWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="onlyFillersResultsInEmptyText()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="automaticLanguageKeepsEnglishUntouchedByGermanSteps()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="removesStretchedFillersButKeepsWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="removesStretchedFillersButKeepsWords()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
   <testcase name="doesNotMergeAcrossPunctuation()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="prefersClosestTerm()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="matchesSpokenDigitsInTerms()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="prefersClosestTerm()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="matchesSpokenDigitsInTerms()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
   <testcase name="resolvedLanguagePassesSettingsThrough()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="stuttersKeepFirstWordAndLastPunctuation()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="keepsRealWordsThatLookLikeFillers()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="colognePhoneticsGroupsSimilarSounds()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
-  <testcase name="collapsesStutters()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
+  <testcase name="keepsRealWordsThatLookLikeFillers()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="colognePhoneticsGroupsSimilarSounds()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.002"/>
+  <testcase name="collapsesStutters()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="doesNotJoinAcrossLineBreaks()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
   <testcase name="usesConfiguredSpelling()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="removesGermanFillers()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="emailAddresses()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="longTranscriptWithManyTermsIsFast()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.043"/>
+  <testcase name="longTranscriptWithManyTermsIsFast()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.038"/>
   <testcase name="fillerRemovalCanBeDisabled()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
   <testcase name="replacementsMatchWholeWordsOnly()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
-  <testcase name="spellingAndSoundSimilarity()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.001"/>
+  <testcase name="spellingAndSoundSimilarity()" classname="io.github.darthigi.dictatedroid.text.TranscriptPostProcessorTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
