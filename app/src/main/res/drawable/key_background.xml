@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    key_background.xml
+    Key face of the space and backspace keys and of the punctuation popup's keys:
+    flat rounded rectangle in the functional-key color, with a ripple as press
+    feedback over a pressed fill. The fill carries the feedback on its own where
+    the ripple is too slow or too faint to read - on a small key, and while a
+    finger slides across the popup row. Its color is the pair of the key glyph's
+    colorOnSecondaryContainer. The shape also provides the outline for the key's
+    small elevation shadow.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item>
+        <selector>
+            <item android:state_pressed="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="8dp" />
+                    <solid android:color="?attr/colorSecondaryContainer" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="8dp" />
+                    <solid android:color="?attr/colorSurfaceVariant" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

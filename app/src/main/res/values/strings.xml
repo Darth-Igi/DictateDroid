@@ -1,0 +1,92 @@
+<resources>
+    <string name="app_name">Voxscribe</string>
+    <!-- please do not translate app_name - transcription into different alphabet types is fine though -->
+    <string name="app_version_name" translatable="false">\"Boing Boom Tschak\"</string>
+
+    <!-- general -->
+    <string name="toast_message_copied_to_clipboard">Copied to clipboard.</string>
+
+    <!-- settings: general -->
+    <string name="pref_general_category_title">General</string>
+    <string name="pref_theme_selection_mode_dark">Dark mode</string>
+    <string name="pref_theme_selection_mode_device_default">Same as device</string>
+    <string name="pref_theme_selection_mode_light">Light mode</string>
+    <string name="pref_theme_selection_summary">Current theme:</string>
+    <string name="pref_theme_selection_title">App Theme</string>
+    <string name="pref_dynamic_colors_title">Dynamic Colors</string>
+    <string name="pref_dynamic_colors_summary_enabled">Using system accent colors for UI elements.</string>
+    <string name="pref_dynamic_colors_summary_disabled">Using app\'s default colors for UI elements.</string>
+    <string name="pref_panel_gestures_title">Swipe and Double Tap</string>
+    <string name="pref_panel_gestures_summary_enabled">Swipe sideways across the panel to move the cursor. Double tap the panel to start a new line.</string>
+    <string name="pref_panel_gestures_summary_disabled">Swiping and double tapping on the panel do nothing.</string>
+
+    <!-- settings: speech recognition -->
+    <string name="pref_speech_recognition_category_title">Speech recognition</string>
+    <string name="pref_auto_detect_language_title">Automatic language detection</string>
+    <string name="pref_auto_detect_language_summary">When off, pick two favourite languages below.</string>
+    <string name="pref_language_one_title">First favourite language</string>
+    <string name="pref_language_two_title">Second favourite language</string>
+
+    <!-- settings: model -->
+    <string name="pref_model_category_title">Model</string>
+    <string name="pref_model_file_title">Model file</string>
+    <string name="pref_model_file_summary_none">No model selected</string>
+    <string name="pref_model_file_summary_invalid">Selected model missing or invalid</string>
+    <!-- settings: model warning banner (shown when no usable Whisper model is selected) -->
+    <string name="banner_model_missing">No Whisper model selected.</string>
+    <string name="banner_model_unreadable">Your Whisper model can\'t be opened. It may have been moved or deleted.</string>
+    <string name="banner_model_invalid">The selected file isn\'t a valid Whisper model.</string>
+    <string name="banner_model_choose_button">Choose file</string>
+    <!-- toast: shown when a picked file is not a valid Whisper model -->
+    <string name="toast_model_invalid">That file isn\'t a valid Whisper model.</string>
+    <string name="pref_model_info_title">Model download guidance</string>
+    <string name="pref_model_info_summary">Which Whisper model to download and where</string>
+    <string name="model_info_dialog_title">Download a Whisper model</string>
+    <string name="model_info_dialog_message">Voxscribe needs a Whisper model file in GGML format. Download one from the Hugging Face repository ggerganov/whisper.cpp:\n\n• ggml-base-q5_1.bin (~60 MB), the recommended default\n• ggml-small-q5_1.bin (~190 MB), better quality but slower\n• ggml-tiny-q5_1.bin (~32 MB), for older or weak devices\n\nUse a multilingual model only. The .en (English-only) variants break both language modes.</string>
+    <string name="model_info_url">https://huggingface.co/ggerganov/whisper.cpp/tree/main</string>
+    <string name="model_info_open_button">Open Hugging Face</string>
+    <string name="dialog_button_close">Close</string>
+
+    <!-- settings: setup (enable Voxscribe as a keyboard, switch to it, and grant microphone access) -->
+    <string name="pref_setup_category_title">Setup</string>
+    <string name="pref_enable_keyboard_title">Enable Voxscribe keyboard</string>
+    <string name="pref_enable_keyboard_summary">Open the system keyboard settings to turn Voxscribe on</string>
+    <string name="pref_switch_keyboard_title">Switch to Voxscribe</string>
+    <string name="pref_switch_keyboard_summary">Pick Voxscribe as the active keyboard</string>
+    <string name="pref_microphone_permission_title">Microphone permission</string>
+    <string name="pref_microphone_permission_summary">Open app settings to allow microphone access for recording</string>
+
+    <!-- settings: about -->
+    <string name="pref_about_category_title">About</string>
+    <string name="pref_app_version_summary">Version</string>
+    <string name="pref_app_version_title">App Version</string>
+
+    <!-- input method (IME): shown in the system on-screen keyboard settings -->
+    <string name="ime_subtype_label">Voice input</string>
+
+    <!-- input view: control labels and content descriptions -->
+    <string name="record_button_label">Hold to talk</string>
+    <string name="descr_settings_button">Open Voxscribe settings</string>
+    <string name="descr_keyboard_button">Switch to previous keyboard</string>
+    <string name="descr_space_bar_button">Insert a space</string>
+    <string name="descr_backspace_button">Delete previous character</string>
+    <string name="descr_language_switcher">Recognition language</string>
+    <string name="descr_recording">Recording</string>
+    <string name="input_view_model_warning">No usable Whisper model. Tap to choose one.</string>
+    <string name="input_view_permission_denied">Microphone access needed. Tap to grant.</string>
+    <string name="input_view_transcribing">Transcribing…</string>
+    <string name="input_view_no_speech">Nothing recognized</string>
+
+    <!-- input view: punctuation popup on the space key. The first four are the characters the
+         popup commits, not merely its labels: the key's own text is what lands in the field, so a
+         translation moves both together and they can never disagree. ? is ; in Greek and the
+         reversed mark in Arabic. -->
+    <string name="punctuation_key_comma">,</string>
+    <string name="punctuation_key_period">.</string>
+    <string name="punctuation_key_question">?</string>
+    <string name="punctuation_key_exclamation">!</string>
+    <string name="descr_punctuation_key_comma">Insert a comma</string>
+    <string name="descr_punctuation_key_period">Insert a period</string>
+    <string name="descr_punctuation_key_question">Insert a question mark</string>
+    <string name="descr_punctuation_key_exclamation">Insert an exclamation mark</string>
+</resources>

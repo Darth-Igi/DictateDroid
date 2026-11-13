@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <g id="background">
+  <rect x="0" y="0" width="108" height="108" fill="#FF0040"></rect>
+  <path d="M0 54 Q27 81 54 54 Q81 27 108 54 L108 108 L0 108 Z" fill="#CD0033"></path>
+  </g>
+  <g id="foreground" transform="translate(27 27) scale(0.5)" fill="#FFFFFF">
+    <rect x="13" y="34" width="10" height="40" rx="5"></rect>
+    <rect x="31" y="21" width="10" height="66" rx="5"></rect>
+    <rect x="49" y="9" width="10" height="90" rx="5"></rect>
+    <rect x="67" y="21" width="10" height="66" rx="5"></rect>
+    <rect x="85" y="34" width="10" height="40" rx="5"></rect>
+  </g>
+</svg>

@@ -1,0 +1,6 @@
+v1.0.3 - Boing Boom Tschak
+2026-09-09
+
+- Voxscribe can be selected from the keyboard switcher again
+- smaller download and install size
+- updated the speech recognition engine to whisper.cpp 1.9.3

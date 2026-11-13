@@ -1,0 +1,4 @@
+v1.0.1 - Boing Boom Tschak
+2026-07-18
+
+- added a backspace key: tap to delete a character, hold to delete word by word
