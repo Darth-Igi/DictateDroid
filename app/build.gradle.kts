@@ -53,11 +53,26 @@ android {
         }
     }
 
+    // Public test key, checked in on purpose (see keystore/README.md): every build is signed
+    // alike, so test builds install over each other. Not a key for a real publication.
+    signingConfigs {
+        create("test") {
+            storeFile = rootProject.file("keystore/dictatedroid-test.jks")
+            storePassword = "dictatedroid"
+            keyAlias = "dictatedroid-test"
+            keyPassword = "dictatedroid"
+        }
+    }
+
     buildTypes {
         release {
             optimization {
                 enable = true
             }
+            signingConfig = signingConfigs.getByName("test")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("test")
         }
     }
     lint {

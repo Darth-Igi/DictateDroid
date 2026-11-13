@@ -53,6 +53,10 @@ Submodul schlägt der native Build mit fehlender `external/whisper.cpp/CMakeList
 (`git submodule update --init` holt es nach). Es entstehen getrennte APKs für `arm64-v8a`
 und `x86_64`.
 
+Alle Builds sind mit einem öffentlichen **Test-Schlüssel** signiert, der im Repository liegt
+(`keystore/`). So lassen sich Teststände überspielen; für eine echte Veröffentlichung ist er
+nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
+
 ## Fahrplan
 
 1. ✅ Fork aufsetzen, umbenennen, Manifest-Wächter in der CI
