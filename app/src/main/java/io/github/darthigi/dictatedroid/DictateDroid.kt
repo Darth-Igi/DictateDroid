@@ -36,6 +36,9 @@ class DictateDroid: Application () {
         super.onCreate()
         // first of all: keep the last error readable from the settings (there is no adb on a test phone)
         CrashLogHelper.install(this)
+        // ggml (in whisper.cpp and llama.cpp) would try to start gdb or lldb to print a backtrace on a fatal
+        // error; this app never starts another program
+        runCatching { android.system.Os.setenv("GGML_NO_BACKTRACE", "1", true) }
         Log.v(TAG, "DictateDroid application started.")
         initPreferences()
 
