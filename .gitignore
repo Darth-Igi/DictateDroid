@@ -11,3 +11,6 @@
 local.properties
 .kotlin/
 .claude/
+
+# build output of every module
+build/
