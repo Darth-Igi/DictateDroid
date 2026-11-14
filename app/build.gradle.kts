@@ -101,6 +101,7 @@ android {
 
 dependencies {
     implementation(project(":textlogic"))
+    implementation(project(":llm"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlin.test.junit)

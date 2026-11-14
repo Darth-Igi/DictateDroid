@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "DictateDroid"
 include(":app")
 include(":textlogic")
+include(":llm")

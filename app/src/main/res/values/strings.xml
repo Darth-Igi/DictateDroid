@@ -75,6 +75,31 @@
         <item quantity="other">%d replacements</item>
     </plurals>
 
+    <!-- settings: writing modes (local language model) -->
+    <string name="pref_writing_category_title">Writing modes</string>
+    <string name="pref_llm_model_file_title">Language model (GGUF)</string>
+    <string name="pref_llm_model_file_summary_none">No language model selected</string>
+    <string name="toast_llm_model_invalid">That file isn\'t a GGUF language model.</string>
+    <string name="pref_llm_info_title">Which model fits?</string>
+    <string name="pref_llm_info_summary_large">This device has about %1$s GB of memory: a 4B model (about 2.5 GB file) should fit. Models are files you download yourself; the app never loads anything from the network.</string>
+    <string name="pref_llm_info_summary_small">This device has about %1$s GB of memory: use a small model (about 1 GB file). Models are files you download yourself; the app never loads anything from the network.</string>
+    <string name="pref_llm_info_summary_unsupported">The processor of this device (%1$s GB of memory) lacks instructions the language model needs. Writing modes are not available here; dictation works as usual.</string>
+    <string name="pref_llm_trial_title">Trial run</string>
+    <string name="pref_llm_trial_summary">Rewrites a sample sentence and shows how long this device takes</string>
+    <string name="llm_trial_sample" translatable="false">Also ich wollte nur kurz Bescheid sagen, dass ich morgen so gegen zehn im Büro bin, und dann können wir ja das mit dem Angebot besprechen.</string>
+    <string name="llm_trial_running">Loading the model and writing…</string>
+    <string name="llm_trial_failed">Not rewritten: %1$s</string>
+    <string name="llm_trial_input">Spoken:\n%1$s</string>
+    <string name="llm_trial_output">Result:\n%1$s</string>
+    <string name="llm_trial_numbers">Loading: %1$s s · Reading: %2$s s · Writing: %3$s tokens/s (%4$d tokens) · Total: %5$s s</string>
+    <string name="llm_failure_unsupported_cpu">this device\'s processor is not supported.</string>
+    <string name="llm_failure_no_model">no language model selected.</string>
+    <string name="llm_failure_model_unreadable">the model file cannot be opened or is not a GGUF file.</string>
+    <string name="llm_failure_not_enough_memory">not enough free memory for this model.</string>
+    <string name="llm_failure_load_failed">the model could not be loaded.</string>
+    <string name="llm_failure_generation_failed">writing failed, was cancelled or took too long.</string>
+    <string name="llm_failure_not_an_edit">the model answered the text instead of editing it.</string>
+
     <!-- settings: setup (enable DictateDroid as a keyboard, switch to it, and grant microphone access) -->
     <string name="pref_setup_category_title">Setup</string>
     <string name="pref_enable_keyboard_title">Enable DictateDroid keyboard</string>

@@ -137,4 +137,22 @@ object PreferencesHelper {
         return sharedPreferences.getString(Keys.PREF_REPLACEMENTS, "") ?: ""
     }
 
+    /* Saves the picked language-model file's URI and display name (empty strings forget it) */
+    fun saveLlmModel(uri: String, displayName: String) {
+        sharedPreferences.edit()
+            .putString(Keys.PREF_LLM_MODEL_URI, uri)
+            .putString(Keys.PREF_LLM_MODEL_DISPLAY_NAME, displayName)
+            .apply()
+    }
+
+    /* Loads the picked language-model file's URI (empty string if none is selected) */
+    fun loadLlmModelUri(): String {
+        return sharedPreferences.getString(Keys.PREF_LLM_MODEL_URI, "") ?: ""
+    }
+
+    /* Loads the picked language-model file's display name (empty string if none is selected) */
+    fun loadLlmModelDisplayName(): String {
+        return sharedPreferences.getString(Keys.PREF_LLM_MODEL_DISPLAY_NAME, "") ?: ""
+    }
+
 }

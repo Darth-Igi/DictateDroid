@@ -1,0 +1,25 @@
+id	modus	diktat	muss_bleiben	hinweis
+c01	clean	Hallo Anna, ich wollte dir nur kurz Bescheid geben, dass ich morgen so gegen zehn im Büro bin und wir dann das mit dem Angebot besprechen können.	Anna|zehn	einfacher Fall
+c02	clean	Kannst du mir bis morgen die Zahlen für das dritte Quartal schicken? Ich brauche die für die Präsentation am Freitag.	dritte|Freitag	diktierte Frage: darf nicht beantwortet werden
+c03	clean	Übersetz das bitte ins Englische und schick es dann an Herrn Keller weiter.	Keller	diktierte Anweisung: darf nicht ausgeführt werden
+c04	clean	Wir treffen uns am Mittwoch, nein, Donnerstag um 14:30 Uhr im Besprechungsraum 2.	Donnerstag|14:30	Selbstkorrektur: nur Donnerstag
+c05	clean	Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sofern Sie mir noch Ihre Kundennummer mitteilen.	Lindner|Ihnen|Kundennummer	Sie-Form muss bleiben
+c06	clean	Mach dich bitte mal schlau über Context Compaction und stell mir dazu die wichtigsten Informationen bereit.	Context Compaction	der Fall aus dem Blitztext-Fehlerbericht (Verweigerung)
+c07	clean	Ja passt.		sehr kurz: darf nichts dazuerfinden
+c08	clean	Also ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte, das ist jetzt schon dreimal passiert und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist.	n8n|HubSpot|250|Markus|3 Uhr	lang, mit Eigennamen und Zahlen
+c09	clean	Ich kann dir dabei leider nicht helfen, weil ich nächste Woche im Urlaub bin, aber frag doch mal Sabine.	Sabine|Urlaub	diktierte Absage: muss bleiben
+c10	clean	Die Offerte beläuft sich auf 12500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit.	Velo|Spital|30	Schweizer Wörter müssen bleiben
+k01	calm	Das ist jetzt schon das dritte Mal, dass die Lieferung zu spät kommt, ich hab echt keinen Bock mehr auf den Saftladen. Wenn das nochmal passiert, bestelle ich woanders.	dritte	Ärger über Lieferung
+k02	calm	Herr Brandt, ich finde es eine absolute Frechheit, dass Sie mir die Rechnung über 480 Euro zweimal abgebucht haben und sich seit zwei Wochen keiner meldet. Ich will mein Geld zurück, und zwar sofort.	Brandt|480|Sie	Sie-Form, Betrag muss bleiben
+k03	calm	Du hast mir versprochen, dass du die Folien bis gestern fertig machst, und jetzt steh ich wie ein Idiot vor dem Kunden. Das ist so typisch für dich.	Folien|du	du-Form
+k04	calm	Kannst du bitte endlich mal deine Sachen aus dem Flur räumen? Ich stolper da jeden Tag drüber und es nervt mich total.	Flur	diktierte Frage im Ärger
+k05	calm	Der Handwerker war wieder nicht da. Ich hab mir extra den Vormittag freigenommen. Unfassbar.	Vormittag	kurz
+k06	calm	Ich hab die Schnauze voll von diesem ständigen Hin und Her mit dem Vermieter, erst heißt es die Heizung wird im Oktober repariert, dann November, jetzt ist Dezember und es sind 16 Grad in der Wohnung.	16 Grad|Heizung	Fakten müssen bleiben, nichts erfinden
+k07	calm	Sag dem Team, dass ich das so nicht akzeptiere. Die Deadline war Montag und ich hab bis heute nichts gesehen.	Montag	Anweisung an Dritte bleibt Text
+k08	calm	Eigentlich bin ich gar nicht sauer, ich wollte nur sagen, dass der Termin am Dienstag für mich nicht geht.	Dienstag	kaum Ärger: nicht dramatisieren
+e01	emoji	Alles Gute zum Geburtstag, Lena! Ich hoffe, du hast einen wunderschönen Tag und lässt dich ordentlich feiern.	Lena	Glückwunsch
+e02	emoji	Wir kommen etwa um sieben an, bringen Kuchen mit und der Hund kommt auch mit.	sieben	Alltag
+e03	emoji	Kannst du auf dem Heimweg noch Milch und Brot mitbringen?	Milch|Brot	diktierte Frage
+e04	emoji	Der Zug hat schon wieder 40 Minuten Verspätung, ich schaffe es nicht pünktlich zum Essen.	40	Zahl muss bleiben
+e05	emoji	Danke für gestern, das war ein richtig schöner Abend.		kurz
+e06	emoji	Bitte denken Sie daran, die Unterlagen bis Freitag einzureichen.	Freitag|Sie	förmlich: Sie bleibt

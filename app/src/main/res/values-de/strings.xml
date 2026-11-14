@@ -60,6 +60,28 @@
         <item quantity="other">%d Ersetzungen</item>
     </plurals>
 
+    <string name="pref_writing_category_title">Schreibmodi</string>
+    <string name="pref_llm_model_file_title">Sprachmodell (GGUF)</string>
+    <string name="pref_llm_model_file_summary_none">Kein Sprachmodell ausgewählt</string>
+    <string name="toast_llm_model_invalid">Diese Datei ist kein GGUF-Sprachmodell.</string>
+    <string name="pref_llm_info_title">Welches Modell passt?</string>
+    <string name="pref_llm_info_summary_large">Dieses Gerät hat etwa %1$s GB Arbeitsspeicher: Ein 4B-Modell (Datei etwa 2,5 GB) sollte passen. Modelle lädst du selbst herunter; die App lädt nie etwas aus dem Netz.</string>
+    <string name="pref_llm_info_summary_small">Dieses Gerät hat etwa %1$s GB Arbeitsspeicher: Nimm ein kleines Modell (Datei etwa 1 GB). Modelle lädst du selbst herunter; die App lädt nie etwas aus dem Netz.</string>
+    <string name="pref_llm_info_summary_unsupported">Dem Prozessor dieses Geräts (%1$s GB Arbeitsspeicher) fehlen Befehle, die das Sprachmodell braucht. Schreibmodi gibt es hier nicht; das Diktat funktioniert wie gewohnt.</string>
+    <string name="pref_llm_trial_title">Probelauf</string>
+    <string name="pref_llm_trial_summary">Formuliert einen Beispielsatz um und zeigt, wie lange dieses Gerät braucht</string>
+    <string name="llm_trial_running">Modell wird geladen und schreibt …</string>
+    <string name="llm_trial_failed">Nicht umformuliert: %1$s</string>
+    <string name="llm_trial_input">Gesprochen:\n%1$s</string>
+    <string name="llm_trial_output">Ergebnis:\n%1$s</string>
+    <string name="llm_trial_numbers">Laden: %1$s s · Lesen: %2$s s · Schreiben: %3$s Tokens/s (%4$d Tokens) · Gesamt: %5$s s</string>
+    <string name="llm_failure_unsupported_cpu">Der Prozessor dieses Geräts wird nicht unterstützt.</string>
+    <string name="llm_failure_no_model">Kein Sprachmodell ausgewählt.</string>
+    <string name="llm_failure_model_unreadable">Die Modelldatei lässt sich nicht öffnen oder ist keine GGUF-Datei.</string>
+    <string name="llm_failure_not_enough_memory">Zu wenig freier Arbeitsspeicher für dieses Modell.</string>
+    <string name="llm_failure_load_failed">Das Modell konnte nicht geladen werden.</string>
+    <string name="llm_failure_generation_failed">Das Schreiben ist fehlgeschlagen, wurde abgebrochen oder hat zu lange gedauert.</string>
+    <string name="llm_failure_not_an_edit">Das Modell hat auf den Text geantwortet, statt ihn zu bearbeiten.</string>
     <string name="pref_setup_category_title">Einrichtung</string>
     <string name="pref_enable_keyboard_title">DictateDroid-Tastatur aktivieren</string>
     <string name="pref_enable_keyboard_summary">Systemeinstellungen für Tastaturen öffnen, um DictateDroid einzuschalten</string>

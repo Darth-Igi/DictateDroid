@@ -334,6 +334,14 @@ class VoiceInputService: InputMethodService () {
         serviceScope.cancel()
         // free the resident native model — releaseAsync queues on the whisper dispatcher, so it waits out any in-flight transcription
         WhisperBridge.releaseAsync()
+        LlmBridge.releaseAsync()
+    }
+
+
+    /* Overrides onTrimMemory from InputMethodService — the language model is the largest thing this app holds */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) LlmBridge.releaseAsync()
     }
 
 

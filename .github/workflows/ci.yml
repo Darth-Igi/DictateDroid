@@ -37,6 +37,12 @@ jobs:
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
           tools/check-apk-permissions.sh "$aapt2" app/build/outputs/apk/debug/*.apk
 
+      # ... and no native library that imports socket or process functions.
+      - name: No network code in the native libraries
+        run: |
+          nm="$(ls -d "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm | sort -V | tail -1)"
+          tools/check-native-symbols.sh "$nm" app/build/outputs/apk/debug/*.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: dictatedroid-debug-apks

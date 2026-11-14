@@ -24,6 +24,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
@@ -34,6 +35,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -47,7 +49,10 @@ import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.text.DictionaryText
+import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.text.GermanVariant
+import io.github.darthigi.dictatedroid.text.WritingMode
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 
@@ -70,6 +75,16 @@ class SettingsFragment: PreferenceFragmentCompat () {
     private val modelPickerLauncher: ActivityResultLauncher<Array<String>> =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) onModelPicked(uri)
+        }
+
+    /* The language-model file preference — its summary reflects the currently picked model */
+    private lateinit var llmModelFilePreference: Preference
+    private lateinit var llmTrialPreference: Preference
+
+    /* Launches the Storage Access Framework picker for the language model (GGUF) of the writing modes */
+    private val llmModelPickerLauncher: ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) onLlmModelPicked(uri)
         }
 
     /* Overrides onCreatePreferences from PreferenceFragmentCompat */
@@ -303,6 +318,54 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         textCategory.addPreference(replacements)
 
+        // category: writing modes — the local language model that rewrites a dictation
+        val writingCategory = PreferenceCategory(context).apply {
+            title = getString(R.string.pref_writing_category_title)
+        }
+        screen.addPreference(writingCategory)
+
+        // language-model picker: a GGUF file, opened where it lies (never copied, never downloaded)
+        llmModelFilePreference = Preference(context).apply {
+            title = getString(R.string.pref_llm_model_file_title)
+            setIcon(R.drawable.ic_file_24)
+            isPersistent = false
+            setOnPreferenceClickListener {
+                llmModelPickerLauncher.launch(arrayOf("*/*"))
+                true
+            }
+        }
+        writingCategory.addPreference(llmModelFilePreference)
+
+        // which model fits: measured memory of this device and the recommendation from docs/modelltest
+        val llmInfo = Preference(context).apply {
+            title = getString(R.string.pref_llm_info_title)
+            val gigabytes: Double = LlmBridge.totalMemory(context) / (1024.0 * 1024.0 * 1024.0)
+            summary = getString(
+                if (!LlmNative.isSupportedCpu()) R.string.pref_llm_info_summary_unsupported
+                else if (gigabytes >= 9.0) R.string.pref_llm_info_summary_large
+                else R.string.pref_llm_info_summary_small,
+                String.format(Locale.getDefault(), "%.0f", gigabytes)
+            )
+            setIcon(R.drawable.ic_dialog_24)
+            isPersistent = false
+            isSelectable = false
+        }
+        writingCategory.addPreference(llmInfo)
+
+        // trial run: sends a fixed sentence through the "clean text" mode and shows result and speed
+        llmTrialPreference = Preference(context).apply {
+            title = getString(R.string.pref_llm_trial_title)
+            summary = getString(R.string.pref_llm_trial_summary)
+            setIcon(R.drawable.ic_robot_24)
+            isPersistent = false
+            setOnPreferenceClickListener {
+                runLlmTrial()
+                true
+            }
+        }
+        writingCategory.addPreference(llmTrialPreference)
+        updateLlmModelSummary()
+
         // category: setup — enable DictateDroid and switch to it
         val setupCategory = PreferenceCategory(context).apply {
             title = getString(R.string.pref_setup_category_title)
@@ -458,6 +521,98 @@ class SettingsFragment: PreferenceFragmentCompat () {
         editText.setHorizontallyScrolling(false)
         editText.setSelection(editText.text.length)
     }
+
+
+    /* Validates a freshly picked language-model file off the main thread, then stores it or reports why not */
+    private fun onLlmModelPicked(uri: Uri) {
+        val context = requireContext().applicationContext
+        Thread {
+            val valid: Boolean = LlmBridge.isGguf(context, uri)
+            mainHandler.post {
+                if (!isAdded) return@post
+                if (valid) {
+                    val resolver = requireContext().contentResolver
+                    // release the previous model's persistable grant so it does not leak (SAF caps persisted grants)
+                    val previousUri: String = PreferencesHelper.loadLlmModelUri()
+                    if (previousUri.isNotEmpty() && previousUri != uri.toString()) {
+                        runCatching { resolver.releasePersistableUriPermission(Uri.parse(previousUri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    }
+                    runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    PreferencesHelper.saveLlmModel(uri.toString(), queryDisplayName(uri) ?: uri.lastPathSegment.orEmpty())
+                } else {
+                    Toast.makeText(context, R.string.toast_llm_model_invalid, Toast.LENGTH_SHORT).show()
+                }
+                updateLlmModelSummary()
+            }
+        }.start()
+    }
+
+
+    /* Reflects the stored language-model name; the trial run needs a model */
+    private fun updateLlmModelSummary() {
+        val displayName: String = PreferencesHelper.loadLlmModelDisplayName()
+        llmModelFilePreference.summary = displayName.ifEmpty { getString(R.string.pref_llm_model_file_summary_none) }
+        llmTrialPreference.isEnabled = displayName.isNotEmpty()
+    }
+
+
+    /* Runs the fixed trial sentence through the "clean text" mode and shows what came back, how long
+       loading took and how fast the model writes — the numbers that decide which model a phone can carry */
+    private fun runLlmTrial() {
+        val context = requireContext()
+        val sample: String = getString(R.string.llm_trial_sample)
+        val progress = MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.pref_llm_trial_title)
+            .setMessage(R.string.llm_trial_running)
+            .setCancelable(false)
+            .show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val start: Long = SystemClock.elapsedRealtime()
+            val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, sample, fallback = sample, swissSpelling = false)
+            val totalSeconds: Double = (SystemClock.elapsedRealtime() - start) / 1000.0
+            progress.dismiss()
+            if (!isAdded) return@launch
+            val stats = outcome.stats
+            val text = StringBuilder()
+            if (outcome.failure != null) {
+                text.append(getString(R.string.llm_trial_failed, failureText(outcome.failure))).append("\n\n")
+            }
+            text.append(getString(R.string.llm_trial_input, sample)).append("\n\n")
+            text.append(getString(R.string.llm_trial_output, outcome.text)).append("\n\n")
+            text.append(getString(
+                R.string.llm_trial_numbers,
+                String.format(Locale.getDefault(), "%.1f", outcome.loadMillis / 1000.0),
+                String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
+                String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
+                stats?.generatedTokens ?: 0,
+                String.format(Locale.getDefault(), "%.1f", totalSeconds)
+            ))
+            val report: String = "${PreferencesHelper.loadLlmModelDisplayName()}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n$text"
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.pref_llm_trial_title)
+                .setMessage(text)
+                .setPositiveButton(R.string.last_error_copy_button) { _, _ ->
+                    val clipboardManager: ClipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboardManager.setPrimaryClip(ClipData.newPlainText(getString(R.string.pref_llm_trial_title), report))
+                }
+                .setNegativeButton(R.string.dialog_button_close, null)
+                .show()
+        }
+    }
+
+
+    /* A sentence for each reason a writing mode can fall back to the verbatim text */
+    private fun failureText(failure: LlmBridge.Failure): String = getString(
+        when (failure) {
+            LlmBridge.Failure.UNSUPPORTED_CPU -> R.string.llm_failure_unsupported_cpu
+            LlmBridge.Failure.NO_MODEL -> R.string.llm_failure_no_model
+            LlmBridge.Failure.MODEL_UNREADABLE -> R.string.llm_failure_model_unreadable
+            LlmBridge.Failure.NOT_ENOUGH_MEMORY -> R.string.llm_failure_not_enough_memory
+            LlmBridge.Failure.LOAD_FAILED -> R.string.llm_failure_load_failed
+            LlmBridge.Failure.GENERATION_FAILED -> R.string.llm_failure_generation_failed
+            LlmBridge.Failure.NOT_AN_EDIT -> R.string.llm_failure_not_an_edit
+        }
+    )
 
 
     /* Shows the last recorded error with actions to copy or delete it */
