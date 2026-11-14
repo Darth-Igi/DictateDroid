@@ -65,8 +65,8 @@
     <string name="pref_llm_model_file_summary_none">Kein Sprachmodell ausgewählt</string>
     <string name="toast_llm_model_invalid">Diese Datei ist kein GGUF-Sprachmodell.</string>
     <string name="pref_llm_info_title">Welches Modell passt?</string>
-    <string name="pref_llm_info_summary_large">Dieses Gerät hat etwa %1$s GB Arbeitsspeicher: Ein 4B-Modell (Datei etwa 2,5 GB) sollte passen. Modelle lädst du selbst herunter; die App lädt nie etwas aus dem Netz.</string>
-    <string name="pref_llm_info_summary_small">Dieses Gerät hat etwa %1$s GB Arbeitsspeicher: Nimm ein kleines Modell (Datei etwa 1 GB). Modelle lädst du selbst herunter; die App lädt nie etwas aus dem Netz.</string>
+    <string name="pref_llm_info_summary_large">Dieses Gerät hat etwa %1$s GB Arbeitsspeicher: Das empfohlene Modell sollte passen: Gemma 3 4B, Datei gemma-3-4b-it-Q4_K_M.gguf (2,5 GB). Du lädst es selbst herunter; die App lädt nie etwas aus dem Netz. Danach unten den Probelauf starten.</string>
+    <string name="pref_llm_info_summary_small">Dieses Gerät hat etwa %1$s GB Arbeitsspeicher: Das empfohlene Modell, Gemma 3 4B (gemma-3-4b-it-Q4_K_M.gguf, 2,5 GB), passt hier womöglich nicht. Probier es mit dem Probelauf unten; die bisher getesteten kleinen Modelle verfälschen Texte und sind nicht empfohlen.</string>
     <string name="pref_llm_info_summary_unsupported">Dem Prozessor dieses Geräts (%1$s GB Arbeitsspeicher) fehlen Befehle, die das Sprachmodell braucht. Schreibmodi gibt es hier nicht; das Diktat funktioniert wie gewohnt.</string>
     <string name="pref_llm_trial_title">Probelauf</string>
     <string name="pref_llm_trial_summary">Formuliert einen Beispielsatz um und zeigt, wie lange dieses Gerät braucht</string>

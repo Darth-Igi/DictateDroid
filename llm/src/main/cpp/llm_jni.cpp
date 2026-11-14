@@ -68,7 +68,9 @@ bool abort_callback(void * data) {
 /* The prompt in the model's own chat format. The system text goes into a system message; the
    built-in templates fold it into the first user turn for models without a system role. */
 bool apply_template(const Session * session, const std::string & system, const std::string & user, std::string & prompt) {
+    // a model without a chat template in its metadata gets ChatML, the most common format
     const char * model_template = llama_model_chat_template(session->model, nullptr);
+    if (model_template == nullptr) model_template = "chatml";
     std::vector<llama_chat_message> messages;
     if (!system.empty()) messages.push_back({"system", system.c_str()});
     messages.push_back({"user", user.c_str()});
@@ -80,8 +82,14 @@ bool apply_template(const Session * session, const std::string & system, const s
         length = llama_chat_apply_template(model_template, messages.data(), messages.size(), true, buffer.data(), static_cast<int32_t>(buffer.size()));
     }
     if (length < 0) {
-        __android_log_print(ANDROID_LOG_ERROR, TAG, "The model's chat template is not supported.");
-        return false;
+        // a template the built-in formatter does not know: fall back to ChatML rather than fail
+        __android_log_print(ANDROID_LOG_WARN, TAG, "The model's chat template is not supported, using ChatML.");
+        length = llama_chat_apply_template("chatml", messages.data(), messages.size(), true, buffer.data(), static_cast<int32_t>(buffer.size()));
+        if (length > static_cast<int32_t>(buffer.size())) {
+            buffer.resize(static_cast<size_t>(length) + 1);
+            length = llama_chat_apply_template("chatml", messages.data(), messages.size(), true, buffer.data(), static_cast<int32_t>(buffer.size()));
+        }
+        if (length < 0) return false;
     }
     prompt.assign(buffer.data(), static_cast<size_t>(length));
     return true;

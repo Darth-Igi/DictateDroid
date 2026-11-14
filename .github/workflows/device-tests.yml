@@ -33,6 +33,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # A 1.2 MB story model, just enough to prove that loading and generating work on Android.
+      # Downloaded here (the runner has a network, the app never does) and checked by its hash.
+      - name: Fetch the tiny test model
+        run: |
+          mkdir -p app/src/androidTest/assets
+          curl -fsSL --retry 3 -o app/src/androidTest/assets/tiny-test-model.gguf https://huggingface.co/ggml-org/tiny-llamas/resolve/main/stories260K.gguf
+          echo "047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b  app/src/androidTest/assets/tiny-test-model.gguf" | sha256sum -c -
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -60,7 +68,7 @@ jobs:
           tests=$(sum tests); failures=$(sum failures); errors=$(sum errors); skipped=$(sum skipped)
           echo "Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped"
           echo "### Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped" >> "$GITHUB_STEP_SUMMARY"
-          [ "$tests" -ge 110 ] && [ "$failures" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$skipped" -eq 0 ]
+          [ "$tests" -ge 140 ] && [ "$failures" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$skipped" -eq 0 ]
 
       - uses: actions/upload-artifact@v4
         if: always()

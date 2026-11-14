@@ -81,8 +81,8 @@
     <string name="pref_llm_model_file_summary_none">No language model selected</string>
     <string name="toast_llm_model_invalid">That file isn\'t a GGUF language model.</string>
     <string name="pref_llm_info_title">Which model fits?</string>
-    <string name="pref_llm_info_summary_large">This device has about %1$s GB of memory: a 4B model (about 2.5 GB file) should fit. Models are files you download yourself; the app never loads anything from the network.</string>
-    <string name="pref_llm_info_summary_small">This device has about %1$s GB of memory: use a small model (about 1 GB file). Models are files you download yourself; the app never loads anything from the network.</string>
+    <string name="pref_llm_info_summary_large">This device has about %1$s GB of memory: the recommended model should fit: Gemma 3 4B, file gemma-3-4b-it-Q4_K_M.gguf (2.5 GB). You download it yourself; the app never loads anything from the network. Then use the trial run below.</string>
+    <string name="pref_llm_info_summary_small">This device has about %1$s GB of memory: the recommended model, Gemma 3 4B (gemma-3-4b-it-Q4_K_M.gguf, 2.5 GB), may not fit. Try the trial run below; the small models tested so far change the meaning of texts and are not recommended.</string>
     <string name="pref_llm_info_summary_unsupported">The processor of this device (%1$s GB of memory) lacks instructions the language model needs. Writing modes are not available here; dictation works as usual.</string>
     <string name="pref_llm_trial_title">Trial run</string>
     <string name="pref_llm_trial_summary">Rewrites a sample sentence and shows how long this device takes</string>

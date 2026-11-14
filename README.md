@@ -39,6 +39,15 @@ zusätzlich die fertigen APKs mit `aapt2` (`tools/check-apk-permissions.sh`).
 3. Unter **Einrichtung** die Tastatur aktivieren und die Mikrofonberechtigung erteilen.
 4. In einem Textfeld zu DictateDroid wechseln, Mikrofonknopf halten, sprechen, loslassen.
 
+## Sprachmodell für die Schreibmodi (in Arbeit)
+
+Die Schreibmodi (sauberer Schrifttext, ruhige Nachricht, Emojis) brauchen ein lokales
+Sprachmodell im GGUF-Format. Empfohlen nach unserem
+[Vergleich auf Deutsch](docs/modelltest/ergebnis.md): **Gemma 3 4B**, Datei
+`gemma-3-4b-it-Q4_K_M.gguf` (2,5 GB, Hugging Face `ggml-org/gemma-3-4b-it-GGUF`). Datei aufs
+Gerät laden, unter Einstellungen → Schreibmodi auswählen und den **Probelauf** starten. Die
+Knöpfe in der Tastatur folgen im nächsten Schritt.
+
 ## Aus dem Quelltext bauen
 
 ```
@@ -62,7 +71,8 @@ nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
 1. ✅ Fork aufsetzen, umbenennen, Manifest-Wächter in der CI
 2. ✅ Textlogik aus Blitztext nach Kotlin (Modul `textlogic`): Halluzinationsfilter, Uhrzeiten, E-Mail-Adressen,
    Schweizer Schreibweise, Wörterbuch mit festen Ersetzungen, Einpassen am Cursor
-3. Lokales Sprachmodell (llama.cpp, GGUF per Dateiauswahl) für die Schreibmodi
+3. ✅ Lokales Sprachmodell (llama.cpp, GGUF per Dateiauswahl), Probelauf in den Einstellungen;
+   Modellvergleich auf Deutsch: [docs/modelltest/ergebnis.md](docs/modelltest/ergebnis.md)
 4. Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
 5. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), Parakeet über sherpa-onnx, verschlüsselter Verlauf, eigene Modi, Audiodateien
 

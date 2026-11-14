@@ -12,5 +12,8 @@ local.properties
 .kotlin/
 .claude/
 
+# the tiny test model for the device tests is downloaded by the workflow
+app/src/androidTest/assets/
+
 # build output of every module
 build/
