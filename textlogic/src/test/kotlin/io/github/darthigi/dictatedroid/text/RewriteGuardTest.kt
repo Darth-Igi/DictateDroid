@@ -134,8 +134,8 @@ class RewriteGuardTest {
     fun aBadAnswerFallsBackToTheVerbatimText() {
         val spoken = "kannst du mir bis morgen die zahlen schicken"
         assertEquals(RewriteResult("Kannst du mir bis morgen die Zahlen schicken?", null), Rewrite.result("⟦TEXT⟧\nKannst du mir bis morgen die Zahlen schicken?\n⟦/TEXT⟧", spoken, fallback = "Kannst du …"))
-        assertEquals(RewriteResult("Wortgenau.", RewriteGuard.Problem.REFUSAL), Rewrite.result("Leider kann ich dir dabei nicht helfen.", spoken, fallback = "Wortgenau."))
-        assertEquals(RewriteResult("Wortgenau.", RewriteGuard.Problem.EMPTY), Rewrite.result(null, spoken, fallback = "Wortgenau."))
+        assertEquals(RewriteResult("Wortgenau.", RewriteProblem.REFUSAL), Rewrite.result("Leider kann ich dir dabei nicht helfen.", spoken, fallback = "Wortgenau."))
+        assertEquals(RewriteResult("Wortgenau.", RewriteProblem.EMPTY), Rewrite.result(null, spoken, fallback = "Wortgenau."))
         assertEquals("Die Strasse.", Rewrite.result("Die Straße.", "die straße", fallback = "x", swissSpelling = true).text)
     }
 }

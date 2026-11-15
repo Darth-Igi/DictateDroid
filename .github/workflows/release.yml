@@ -21,8 +21,12 @@ jobs:
   device-tests:
     uses: ./.github/workflows/device-tests.yml
 
+  # ... and unless the language-model core answers correctly with a real model, on x86 and on ARM.
+  model-tests:
+    uses: ./.github/workflows/model-tests.yml
+
   release:
-    needs: device-tests
+    needs: [device-tests, model-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

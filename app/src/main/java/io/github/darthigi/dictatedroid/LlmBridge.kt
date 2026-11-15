@@ -125,7 +125,7 @@ object LlmBridge {
         Log.i(TAG, "Generated ${stats.generatedTokens} tokens in ${stats.generationMillis} ms (prompt ${stats.promptTokens} tokens, ${stats.promptMillis} ms).")
         if (answer == null) return Outcome(fallback, Failure.GENERATION_FAILED, stats, loadMillis, lastDiagnostics)
 
-        val result = Rewrite.result(withoutThinking(answer), transcript, fallback, swissSpelling)
+        val result = Rewrite.result(withoutThinking(answer), transcript, fallback, swissSpelling, ended = stats.ended)
         return Outcome(result.text, if (result.problem != null) Failure.NOT_AN_EDIT else null, stats, loadMillis, lastDiagnostics)
     }
 
@@ -145,7 +145,7 @@ object LlmBridge {
         val uri: Uri = Uri.parse(storedUri)
         val modelBytes: Long = modelSize(context, uri) ?: return Failure.MODEL_UNREADABLE
         if (!isGguf(context, uri)) return Failure.MODEL_UNREADABLE
-        val threads: Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
+        val threads: Int = defaultThreads()
         var memory: ActivityManager.MemoryInfo = memoryInfo(context)
         if (memory.lowMemory) {
             // the speech model is idle while a writing mode runs — give its memory back and look again
@@ -167,6 +167,73 @@ object LlmBridge {
         loadedModelUri = storedUri
         return null
     }
+
+
+    /* One step of the self-check: how the model was loaded and what it answered to the control question */
+    data class CheckStep(val label: String, val loaded: Boolean, val answer: String?, val passed: Boolean, val firstTokens: List<Int>, val stats: LlmStats?, val loadMillis: Long)
+
+    /* The control question of the self-check. Any working model answers it with a sentence that names the
+       city; the app's own request format is used, with greedy decoding so the answer does not vary. */
+    const val CONTROL_QUESTION: String = "Schreibe einen kurzen Satz über Berlin."
+    const val CONTROL_EXPECTED_WORD: String = "Berlin"
+
+
+    /* Loads the selected model in the given way and asks the control question. Leaves no model loaded. */
+    suspend fun controlCheck(context: Context, label: String, threads: Int, useMmap: Boolean = true, useRepack: Boolean = true): CheckStep = withContext(llmDispatcher) {
+        idleReleaseJob?.cancel()
+        releaseHandle()
+        val failed = CheckStep(label, false, null, false, emptyList(), null, 0L)
+        if (!LlmNative.ensureLibrary()) return@withContext failed
+        val uri: Uri = Uri.parse(PreferencesHelper.loadLlmModelUri())
+        val fileDescriptor: ParcelFileDescriptor = try {
+            context.applicationContext.contentResolver.openFileDescriptor(uri, "r")
+        } catch (exception: Exception) {
+            null
+        } ?: return@withContext failed
+        val loadStart: Long = SystemClock.elapsedRealtime()
+        val checkHandle: Long = LlmNative.load(fileDescriptor.detachFd(), 512, threads, useMmap, useRepack)
+        val loadMillis: Long = SystemClock.elapsedRealtime() - loadStart
+        if (checkHandle == 0L) return@withContext failed.copy(loadMillis = loadMillis)
+        try {
+            val tokens: List<Int> = LlmNative.promptTokens(checkHandle, "", CONTROL_QUESTION).take(16)
+            val answer: String? = LlmNative.generate(checkHandle, "", CONTROL_QUESTION, 40, 0.0f)
+            val stats: LlmStats = LlmNative.stats(checkHandle)
+            val passed: Boolean = answer != null && stats.ended && answer.contains(CONTROL_EXPECTED_WORD, ignoreCase = true)
+            CheckStep(label, true, answer, passed, tokens, stats, loadMillis)
+        } finally {
+            LlmNative.release(checkHandle)
+        }
+    }
+
+
+    /* SHA-256 of the selected model file as lowercase hex, or null when it cannot be read — blocking, takes
+       several seconds for a file of a few gigabytes */
+    suspend fun modelChecksum(context: Context): String? = withContext(Dispatchers.IO) {
+        try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            context.applicationContext.contentResolver.openInputStream(Uri.parse(PreferencesHelper.loadLlmModelUri()))?.use { stream ->
+                val buffer = ByteArray(1 shl 20)
+                while (true) {
+                    val count: Int = stream.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            } ?: return@withContext null
+            digest.digest().joinToString("") { "%02x".format(it) }
+        } catch (exception: Exception) {
+            null
+        }
+    }
+
+
+    /* Checksums of model files as published, to tell a damaged download from a computing problem */
+    val KNOWN_MODEL_CHECKSUMS: Map<String, String> = mapOf(
+        "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863" to "gemma-3-4b-it-Q4_K_M.gguf (ggml-org)"
+    )
+
+
+    /* The number of threads a normal run uses on this device */
+    fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
 
 
     /* True when the file starts with the GGUF magic — blocking I/O */

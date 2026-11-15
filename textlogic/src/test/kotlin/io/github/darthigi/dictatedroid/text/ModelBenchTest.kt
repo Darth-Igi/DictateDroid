@@ -57,7 +57,8 @@ class ModelBenchTest {
             val columns = line.split("\t")
             val transcript = unescape(columns[2])
             val result = Rewrite.result(unescape(columns[3]), transcript, fallback = transcript, swissSpelling = columns[1] == "c10")
-            listOf(columns[0], columns[1], result.problem?.name ?: "OK", escape(result.text)).joinToString("\t")
+            val scores = LanguageGuesser.default.scores(unescape(columns[3]))
+            listOf(columns[0], columns[1], result.problem?.name ?: "OK", escape(result.text), "%.2f".format(scores.german + scores.english), scores.words.toString()).joinToString("\t")
         } + "\n")
     }
 }

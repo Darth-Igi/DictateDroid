@@ -54,6 +54,13 @@ class LlmNativeDeviceTest {
             val stats = LlmNative.stats(handle)
             assertTrue("no prompt tokens counted", stats.promptTokens > 0)
             assertTrue("nothing generated: $stats", stats.generatedTokens in 1..24)
+            // not just tokens: the tiny story model writes English words when it computes correctly,
+            // and random fragments when it does not (as 0.2.1 did on a real phone)
+            val story = LlmNative.generate(handle, "", "Once upon a time", 40, 0.0f)!!
+            val common = setOf("the", "a", "and", "was", "to", "she", "he", "it", "day", "little", "there", "her", "his", "very", "in", "of", "said", "they", "big", "girl", "boy", "time", "one")
+            val words = story.lowercase().split(Regex("[^a-z']+")).filter { it.isNotEmpty() }
+            assertTrue("no sensible text: $story", words.size >= 5 && words.count { it in common } >= 2)
+            assertTrue(LlmNative.promptTokens(handle, "", "Once upon a time").isNotEmpty())
             // a second request on the same handle starts from a clean context
             assertNotNull(LlmNative.generate(handle, "", "The little dog", 8, 0.0f))
             // text with an emoji crosses the JNI boundary in both directions

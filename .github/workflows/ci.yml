@@ -51,3 +51,6 @@ jobs:
 
   device-tests:
     uses: ./.github/workflows/device-tests.yml
+
+  model-tests:
+    uses: ./.github/workflows/model-tests.yml

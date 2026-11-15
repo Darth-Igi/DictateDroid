@@ -93,13 +93,29 @@
     <string name="llm_trial_input">Sample sentence (built in):\n%1$s</string>
     <string name="llm_trial_output">Rewritten by the model:\n%1$s</string>
     <string name="llm_trial_numbers">Loading: %1$s s · Reading: %2$s s · Writing: %3$s tokens/s (%4$d tokens) · Total: %5$s s</string>
+    <string name="llm_trial_step_checksum">Checking the model file…</string>
+    <string name="llm_trial_step_control">Loading the model and asking a control question…</string>
+    <string name="llm_trial_step_variants">The control question failed. Trying other ways of loading…</string>
+    <string name="llm_trial_checksum_unreadable">Model file: could not be read for the checksum.</string>
+    <string name="llm_trial_checksum_known">Model file: checksum %1$s… matches %2$s.</string>
+    <string name="llm_trial_checksum_unknown">Model file: checksum %1$s… is not one this app knows. That is fine for other models; for the recommended one it would mean a damaged download.</string>
+    <string name="llm_trial_variant_normal">Control question, as in normal use (%1$d threads)</string>
+    <string name="llm_trial_variant_single">Control question, one thread</string>
+    <string name="llm_trial_variant_no_repack">Control question, weights not repacked (%1$d threads)</string>
+    <string name="llm_trial_variant_no_mmap">Control question, file read into memory (%1$d threads)</string>
+    <string name="llm_trial_control_line">%1$s: %2$s</string>
+    <string name="llm_trial_control_passed">correct</string>
+    <string name="llm_trial_control_failed">WRONG</string>
+    <string name="llm_trial_control_not_loaded">model did not load</string>
+    <string name="llm_trial_control_details">Loading %1$s s · %2$s tokens/s · tokens: %3$s</string>
+    <string name="llm_trial_computes_wrongly">The model computes wrongly on this device. The sample sentence was not run; writing modes would fall back to the word-for-word text.</string>
     <string name="llm_failure_unsupported_cpu">this device\'s processor is not supported.</string>
     <string name="llm_failure_no_model">no language model selected.</string>
     <string name="llm_failure_model_unreadable">the model file cannot be opened or is not a GGUF file.</string>
     <string name="llm_failure_not_enough_memory">this model is too large for the memory of this device, or the device is acutely short of memory.</string>
     <string name="llm_failure_load_failed">the model could not be loaded.</string>
     <string name="llm_failure_generation_failed">writing failed, was cancelled or took too long.</string>
-    <string name="llm_failure_not_an_edit">the model answered the text instead of editing it.</string>
+    <string name="llm_failure_not_an_edit">what the model returned is no edit of the text (an answer, a refusal, or nonsense).</string>
 
     <!-- settings: setup (enable DictateDroid as a keyboard, switch to it, and grant microphone access) -->
     <string name="pref_setup_category_title">Setup</string>

@@ -556,61 +556,128 @@ class SettingsFragment: PreferenceFragmentCompat () {
     }
 
 
-    /* Runs the fixed trial sentence through the "clean text" mode and shows what came back, how long
-       loading took and how fast the model writes — the numbers that decide which model a phone can carry */
+    /* The trial run. First a self-check: the checksum of the model file and a control question with a known
+       answer, so a model that computes wrongly on this device is called that instead of being shown as a
+       result. Only then the fixed sample sentence goes through the "clean text" mode, with timings. If the
+       self-check fails, the control question is repeated with other ways of loading to narrow the cause down. */
     private fun runLlmTrial() {
         val context = requireContext()
         val sample: String = getString(R.string.llm_trial_sample)
         val progress = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.pref_llm_trial_title)
-            .setMessage(R.string.llm_trial_running)
+            .setMessage(R.string.llm_trial_step_checksum)
             .setCancelable(false)
             .show()
         viewLifecycleOwner.lifecycleScope.launch {
-            val start: Long = SystemClock.elapsedRealtime()
-            val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, sample, fallback = sample, swissSpelling = false)
-            val totalSeconds: Double = (SystemClock.elapsedRealtime() - start) / 1000.0
+            val report = StringBuilder()
+            val header: String = "DictateDroid ${getAppVersion()}\n${PreferencesHelper.loadLlmModelDisplayName()}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n"
+
+            // 1. is the file what was published?
+            val checksum: String? = LlmBridge.modelChecksum(context)
+            val knownAs: String? = checksum?.let { LlmBridge.KNOWN_MODEL_CHECKSUMS[it] }
+            report.append(
+                when {
+                    checksum == null -> getString(R.string.llm_trial_checksum_unreadable)
+                    knownAs != null -> getString(R.string.llm_trial_checksum_known, checksum.take(16), knownAs)
+                    else -> getString(R.string.llm_trial_checksum_unknown, checksum.take(16))
+                }
+            ).append("\n\n")
+
+            // 2. does the model compute correctly here?
+            progress.setMessage(getString(R.string.llm_trial_step_control))
+            val threads: Int = LlmBridge.defaultThreads()
+            val steps = mutableListOf(LlmBridge.controlCheck(context, getString(R.string.llm_trial_variant_normal, threads), threads))
+            if (!steps.first().passed) {
+                // narrow it down: one thread, weights not repacked, file not mapped. Each state is saved first — should
+                // Android end the app for lack of memory, the report so far is under "Last error".
+                CrashLogHelper.recordText("Trial run, control question failed", header + report + describe(steps))
+                progress.setMessage(getString(R.string.llm_trial_step_variants))
+                steps += LlmBridge.controlCheck(context, getString(R.string.llm_trial_variant_single), threads = 1)
+                CrashLogHelper.recordText("Trial run, control question failed", header + report + describe(steps))
+                steps += LlmBridge.controlCheck(context, getString(R.string.llm_trial_variant_no_repack, threads), threads, useRepack = false)
+                CrashLogHelper.recordText("Trial run, control question failed", header + report + describe(steps))
+                steps += LlmBridge.controlCheck(context, getString(R.string.llm_trial_variant_no_mmap, threads), threads, useMmap = false)
+                CrashLogHelper.recordText("Trial run, control question failed", header + report + describe(steps))
+            }
+            report.append(describe(steps))
+
+            // 3. the sample sentence, only with a model that passed
+            if (steps.first().passed) {
+                progress.setMessage(getString(R.string.llm_trial_running))
+                val start: Long = SystemClock.elapsedRealtime()
+                val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, sample, fallback = sample, swissSpelling = false)
+                val totalSeconds: Double = (SystemClock.elapsedRealtime() - start) / 1000.0
+                val stats = outcome.stats
+                report.append("\n")
+                if (outcome.failure != null) {
+                    // a failed run shows the reason only: no result that looks like an answer, no rows of zeros
+                    report.append(getString(R.string.llm_trial_failed, failureText(outcome.failure)))
+                } else {
+                    report.append(getString(R.string.llm_trial_input, sample)).append("\n\n")
+                    report.append(getString(R.string.llm_trial_output, outcome.text)).append("\n\n")
+                    report.append(getString(
+                        R.string.llm_trial_numbers,
+                        String.format(Locale.getDefault(), "%.1f", outcome.loadMillis / 1000.0),
+                        String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
+                        String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
+                        stats?.generatedTokens ?: 0,
+                        String.format(Locale.getDefault(), "%.1f", totalSeconds)
+                    ))
+                }
+                outcome.diagnostics?.let { device ->
+                    val gigabyte = 1024.0 * 1024.0 * 1024.0
+                    report.append("\n\n").append(getString(
+                        R.string.llm_trial_device,
+                        String.format(Locale.getDefault(), "%.1f", device.modelBytes / gigabyte),
+                        String.format(Locale.getDefault(), "%.1f", device.totalBytes / gigabyte),
+                        String.format(Locale.getDefault(), "%.1f", device.availableBytes / gigabyte),
+                        device.cores,
+                        device.threads
+                    ))
+                }
+            } else {
+                report.append("\n").append(getString(R.string.llm_trial_computes_wrongly))
+            }
+
             progress.dismiss()
             if (!isAdded) return@launch
-            val stats = outcome.stats
-            val text = StringBuilder()
-            if (outcome.failure != null) {
-                // a failed run shows the reason only: no result that looks like an answer, no rows of zeros
-                text.append(getString(R.string.llm_trial_failed, failureText(outcome.failure)))
-            } else {
-                text.append(getString(R.string.llm_trial_input, sample)).append("\n\n")
-                text.append(getString(R.string.llm_trial_output, outcome.text)).append("\n\n")
-                text.append(getString(
-                    R.string.llm_trial_numbers,
-                    String.format(Locale.getDefault(), "%.1f", outcome.loadMillis / 1000.0),
-                    String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
-                    String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
-                    stats?.generatedTokens ?: 0,
-                    String.format(Locale.getDefault(), "%.1f", totalSeconds)
-                ))
-            }
-            outcome.diagnostics?.let { device ->
-                val gigabyte = 1024.0 * 1024.0 * 1024.0
-                text.append("\n\n").append(getString(
-                    R.string.llm_trial_device,
-                    String.format(Locale.getDefault(), "%.1f", device.modelBytes / gigabyte),
-                    String.format(Locale.getDefault(), "%.1f", device.totalBytes / gigabyte),
-                    String.format(Locale.getDefault(), "%.1f", device.availableBytes / gigabyte),
-                    device.cores,
-                    device.threads
-                ))
-            }
-            val report: String = "DictateDroid ${getAppVersion()}\n${PreferencesHelper.loadLlmModelDisplayName()}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n$text"
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.pref_llm_trial_title)
-                .setMessage(text)
+                .setMessage(report)
                 .setPositiveButton(R.string.last_error_copy_button) { _, _ ->
                     val clipboardManager: ClipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboardManager.setPrimaryClip(ClipData.newPlainText(getString(R.string.pref_llm_trial_title), report))
+                    clipboardManager.setPrimaryClip(ClipData.newPlainText(getString(R.string.pref_llm_trial_title), header + report))
                 }
                 .setNegativeButton(R.string.dialog_button_close, null)
                 .show()
         }
+    }
+
+
+    /* The steps of the self-check as text: how the model was loaded, whether the control question was answered
+       correctly, the answer itself (shortened) and the first token ids of the request */
+    private fun describe(steps: List<LlmBridge.CheckStep>): String {
+        val text = StringBuilder()
+        for (step in steps) {
+            val verdict: String = getString(
+                when {
+                    !step.loaded -> R.string.llm_trial_control_not_loaded
+                    step.passed -> R.string.llm_trial_control_passed
+                    else -> R.string.llm_trial_control_failed
+                }
+            )
+            text.append(getString(R.string.llm_trial_control_line, step.label, verdict)).append("\n")
+            if (step.loaded) {
+                text.append("  ").append((step.answer ?: "–").replace("\n", " ").take(160)).append("\n")
+                text.append("  ").append(getString(
+                    R.string.llm_trial_control_details,
+                    String.format(Locale.getDefault(), "%.1f", step.loadMillis / 1000.0),
+                    String.format(Locale.getDefault(), "%.1f", step.stats?.tokensPerSecond ?: 0.0),
+                    step.firstTokens.joinToString(" ")
+                )).append("\n")
+            }
+        }
+        return text.toString()
     }
 
 

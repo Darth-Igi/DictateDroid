@@ -74,6 +74,18 @@ object CrashLogHelper {
     }
 
 
+    /* Keeps a plain report (e.g. the state of a diagnosis before a risky step) as the last entry */
+    fun recordText(where: String, text: String) {
+        val file: File = logFile ?: return
+        try {
+            val head: String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()) + "\n" + where + "\n\n"
+            file.writeText((head + text).take(MAX_FILE_CHARS))
+        } catch (exception: Exception) {
+            Log.e(TAG, "Unable to write the report.", exception)
+        }
+    }
+
+
     /* Returns the last recorded error, or null when there is none */
     fun read(): String? {
         val file: File = logFile ?: return null

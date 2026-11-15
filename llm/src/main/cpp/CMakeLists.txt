@@ -50,7 +50,7 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 add_subdirectory(${LLAMA_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/llama.cpp EXCLUDE_FROM_ALL)
 
-add_library(llm_jni SHARED llm_jni.cpp)
+add_library(llm_jni SHARED llm_jni.cpp llm_core.cpp)
 target_compile_features(llm_jni PRIVATE cxx_std_17)
 find_library(log-lib log)
 target_link_libraries(llm_jni PRIVATE llama ${log-lib})

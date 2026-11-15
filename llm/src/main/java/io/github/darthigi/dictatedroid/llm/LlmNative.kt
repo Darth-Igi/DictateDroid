@@ -13,7 +13,14 @@ import java.io.File
 
 
 /* Timings of one generation */
-data class LlmStats(val promptTokens: Int, val generatedTokens: Int, val promptMillis: Long, val generationMillis: Long) {
+data class LlmStats(
+    val promptTokens: Int,
+    val generatedTokens: Int,
+    val promptMillis: Long,
+    val generationMillis: Long,
+    /* true when the model ended its answer itself; false when it ran into the token limit */
+    val ended: Boolean = true
+) {
     val tokensPerSecond: Double get() = if (generationMillis > 0) generatedTokens * 1000.0 / generationMillis else 0.0
 }
 
@@ -60,7 +67,13 @@ object LlmNative {
 
 
     /* Loads a GGUF model from an open file descriptor — native takes ownership and closes it. Returns 0 on failure. */
-    fun load(fd: Int, contextTokens: Int, threads: Int): Long = nativeLoad(fd, contextTokens, threads)
+    fun load(fd: Int, contextTokens: Int, threads: Int, useMmap: Boolean = true, useRepack: Boolean = true): Long =
+        nativeLoad(fd, contextTokens, threads, useMmap, useRepack)
+
+
+    /* The token ids of the request as the model receives it — for diagnosis */
+    fun promptTokens(handle: Long, system: String, user: String): IntArray =
+        nativePromptTokens(handle, system.toByteArray(Charsets.UTF_8), user.toByteArray(Charsets.UTF_8)) ?: IntArray(0)
 
 
     /* Generates the answer to a system instruction and a user message; null on failure or cancellation */
@@ -72,8 +85,8 @@ object LlmNative {
 
     /* Timings of the last generation on this handle */
     fun stats(handle: Long): LlmStats {
-        val values: LongArray = nativeStats(handle) ?: return LlmStats(0, 0, 0, 0)
-        return LlmStats(values[0].toInt(), values[1].toInt(), values[2], values[3])
+        val values: LongArray = nativeStats(handle) ?: return LlmStats(0, 0, 0, 0, false)
+        return LlmStats(values[0].toInt(), values[1].toInt(), values[2], values[3], values[4] == 1L)
     }
 
 
@@ -86,7 +99,8 @@ object LlmNative {
 
 
     /* Native functions implemented in llm_jni.cpp */
-    private external fun nativeLoad(fd: Int, contextTokens: Int, threads: Int): Long
+    private external fun nativeLoad(fd: Int, contextTokens: Int, threads: Int, useMmap: Boolean, useRepack: Boolean): Long
+    private external fun nativePromptTokens(handle: Long, system: ByteArray, user: ByteArray): IntArray?
     private external fun nativeGenerate(handle: Long, system: ByteArray, user: ByteArray, maxTokens: Int, temperature: Float): ByteArray?
     private external fun nativeStats(handle: Long): LongArray?
     private external fun nativeCancel(handle: Long)

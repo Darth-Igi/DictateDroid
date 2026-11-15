@@ -1,0 +1,68 @@
+name: Model tests
+
+# Runs the app's language-model core (llm/src/main/cpp/llm_core.cpp, the very file the app
+# ships) with a real model and checks what it answers — on x86 and on ARM. The emulator
+# tests only run x86 code with a toy model; version 0.2.1 wrote random fragments on a real
+# ARM phone and nothing here noticed. Called by CI and by the release workflow.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            name: x86_64
+            cmake-args: ""
+          - runner: ubuntu-24.04-arm
+            name: arm64 (the app's CPU options)
+            cmake-args: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16"
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # Gemma 3 1B, 0.8 GB: the smallest real instruction model of the family the app recommends.
+      # Downloaded by the runner (the app never loads anything) and verified by its hash.
+      - uses: actions/cache@v4
+        id: model
+        with:
+          path: models/gemma-3-1b-it-Q4_K_M.gguf
+          key: gemma-3-1b-it-Q4_K_M-8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135
+
+      - name: Fetch the test model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p models
+          curl -fsSL --retry 3 -o models/gemma-3-1b-it-Q4_K_M.gguf https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf
+
+      - name: Verify the test model
+        run: echo "MODEL_SHA256  models/gemma-3-1b-it-Q4_K_M.gguf" | sed "s/MODEL_SHA256/$MODEL_SHA256/" | sha256sum -c -
+        env:
+          MODEL_SHA256: 8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135
+
+      - name: Build the host test
+        run: |
+          cmake -S llm/src/hosttest -B build/hosttest -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake-args }}
+          cmake --build build/hosttest -j "$(nproc)"
+
+      # The control question of the app's trial run, with greedy decoding: the answer must name
+      # the city. Asked three times: as the app loads the model, with the file read into memory,
+      # and with the weights left in their file layout.
+      - name: Ask the control question
+        run: |
+          printf '' > empty.txt
+          printf 'Schreibe einen kurzen Satz über Berlin.' > question.txt
+          for how in fd fd-nommap fd-norepack; do
+            echo "::group::$how"
+            build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf "$how" empty.txt question.txt 40 0 Berlin
+            echo "::endgroup::"
+          done
