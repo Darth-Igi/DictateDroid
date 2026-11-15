@@ -575,19 +575,32 @@ class SettingsFragment: PreferenceFragmentCompat () {
             val stats = outcome.stats
             val text = StringBuilder()
             if (outcome.failure != null) {
-                text.append(getString(R.string.llm_trial_failed, failureText(outcome.failure))).append("\n\n")
+                // a failed run shows the reason only: no result that looks like an answer, no rows of zeros
+                text.append(getString(R.string.llm_trial_failed, failureText(outcome.failure)))
+            } else {
+                text.append(getString(R.string.llm_trial_input, sample)).append("\n\n")
+                text.append(getString(R.string.llm_trial_output, outcome.text)).append("\n\n")
+                text.append(getString(
+                    R.string.llm_trial_numbers,
+                    String.format(Locale.getDefault(), "%.1f", outcome.loadMillis / 1000.0),
+                    String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
+                    String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
+                    stats?.generatedTokens ?: 0,
+                    String.format(Locale.getDefault(), "%.1f", totalSeconds)
+                ))
             }
-            text.append(getString(R.string.llm_trial_input, sample)).append("\n\n")
-            text.append(getString(R.string.llm_trial_output, outcome.text)).append("\n\n")
-            text.append(getString(
-                R.string.llm_trial_numbers,
-                String.format(Locale.getDefault(), "%.1f", outcome.loadMillis / 1000.0),
-                String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
-                String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
-                stats?.generatedTokens ?: 0,
-                String.format(Locale.getDefault(), "%.1f", totalSeconds)
-            ))
-            val report: String = "${PreferencesHelper.loadLlmModelDisplayName()}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n$text"
+            outcome.diagnostics?.let { device ->
+                val gigabyte = 1024.0 * 1024.0 * 1024.0
+                text.append("\n\n").append(getString(
+                    R.string.llm_trial_device,
+                    String.format(Locale.getDefault(), "%.1f", device.modelBytes / gigabyte),
+                    String.format(Locale.getDefault(), "%.1f", device.totalBytes / gigabyte),
+                    String.format(Locale.getDefault(), "%.1f", device.availableBytes / gigabyte),
+                    device.cores,
+                    device.threads
+                ))
+            }
+            val report: String = "DictateDroid ${getAppVersion()}\n${PreferencesHelper.loadLlmModelDisplayName()}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n$text"
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.pref_llm_trial_title)
                 .setMessage(text)

@@ -19,6 +19,7 @@ import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.llm.LlmStats
+import io.github.darthigi.dictatedroid.text.ModelMemory
 import io.github.darthigi.dictatedroid.text.Rewrite
 import io.github.darthigi.dictatedroid.text.RewriteRequest
 import io.github.darthigi.dictatedroid.text.WritingMode
@@ -52,7 +53,10 @@ object LlmBridge {
     }
 
     /* The outcome of a rewrite: text is always safe to insert (the model's edit, or the fallback) */
-    data class Outcome(val text: String, val failure: Failure?, val stats: LlmStats?, val loadMillis: Long)
+    data class Outcome(val text: String, val failure: Failure?, val stats: LlmStats?, val loadMillis: Long, val diagnostics: Diagnostics? = null)
+
+    /* What the device looked like when the model was (to be) loaded — shown in the trial run, so a failure can be understood from afar */
+    data class Diagnostics(val modelBytes: Long, val totalBytes: Long, val availableBytes: Long, val lowMemory: Boolean, val cores: Int, val threads: Int)
 
     private val TAG: String = LlmBridge::class.java.simpleName
 
@@ -67,9 +71,6 @@ object LlmBridge {
     /* How long an unused model stays in memory before it is released */
     private const val IDLE_RELEASE_MILLIS: Long = 60_000L
 
-    /* Memory that must stay free beyond the model file itself (context, the keyboard, the app in front) */
-    private const val MEMORY_HEADROOM_BYTES: Long = 600L * 1024 * 1024
-
     /* All native access runs here, one task at a time */
     private val llmDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val engineScope: CoroutineScope = CoroutineScope(SupervisorJob() + llmDispatcher)
@@ -78,6 +79,7 @@ object LlmBridge {
     private var handle: Long = 0L
     private var loadedModelUri: String? = null
     private var idleReleaseJob: Job? = null
+    private var lastDiagnostics: Diagnostics? = null
 
 
     /* Rewrites a transcript in the given mode. Never throws and never loses the dictation: on any
@@ -101,7 +103,7 @@ object LlmBridge {
         val loadStart: Long = SystemClock.elapsedRealtime()
         val failure: Failure? = ensureModelLoaded(context)
         val loadMillis: Long = SystemClock.elapsedRealtime() - loadStart
-        if (failure != null) return Outcome(fallback, failure, null, loadMillis)
+        if (failure != null) return Outcome(fallback, failure, null, loadMillis, lastDiagnostics)
 
         // an answer is about as long as the dictation; leave room for a longer rewording, never the whole context
         val maxTokens: Int = (transcript.length / 2 + 120).coerceIn(160, 700)
@@ -121,10 +123,10 @@ object LlmBridge {
         val stats: LlmStats = LlmNative.stats(activeHandle)
         scheduleIdleRelease()
         Log.i(TAG, "Generated ${stats.generatedTokens} tokens in ${stats.generationMillis} ms (prompt ${stats.promptTokens} tokens, ${stats.promptMillis} ms).")
-        if (answer == null) return Outcome(fallback, Failure.GENERATION_FAILED, stats, loadMillis)
+        if (answer == null) return Outcome(fallback, Failure.GENERATION_FAILED, stats, loadMillis, lastDiagnostics)
 
         val result = Rewrite.result(withoutThinking(answer), transcript, fallback, swissSpelling)
-        return Outcome(result.text, if (result.problem != null) Failure.NOT_AN_EDIT else null, stats, loadMillis)
+        return Outcome(result.text, if (result.problem != null) Failure.NOT_AN_EDIT else null, stats, loadMillis, lastDiagnostics)
     }
 
 
@@ -138,22 +140,27 @@ object LlmBridge {
         }
         if (handle != 0L && storedUri == loadedModelUri) return null
         releaseHandle()
+        lastDiagnostics = null
 
         val uri: Uri = Uri.parse(storedUri)
         val modelBytes: Long = modelSize(context, uri) ?: return Failure.MODEL_UNREADABLE
         if (!isGguf(context, uri)) return Failure.MODEL_UNREADABLE
-        if (!hasMemoryFor(context, modelBytes)) {
+        val threads: Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
+        var memory: ActivityManager.MemoryInfo = memoryInfo(context)
+        if (memory.lowMemory) {
             // the speech model is idle while a writing mode runs — give its memory back and look again
             WhisperBridge.release()
-            if (!hasMemoryFor(context, modelBytes)) return Failure.NOT_ENOUGH_MEMORY
+            memory = memoryInfo(context)
         }
+        lastDiagnostics = Diagnostics(modelBytes, memory.totalMem, memory.availMem, memory.lowMemory, Runtime.getRuntime().availableProcessors(), threads)
+        // judged by the size of the device, not by the momentary "available" figure — see ModelMemory
+        if (!ModelMemory.canLoad(modelBytes, memory.totalMem, memory.lowMemory)) return Failure.NOT_ENOUGH_MEMORY
         val fileDescriptor: ParcelFileDescriptor = try {
             context.contentResolver.openFileDescriptor(uri, "r")
         } catch (exception: Exception) {
             null
         } ?: return Failure.MODEL_UNREADABLE
 
-        val threads: Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
         // native takes ownership of the descriptor and closes it
         handle = LlmNative.load(fileDescriptor.detachFd(), CONTEXT_TOKENS, threads)
         if (handle == 0L) return Failure.LOAD_FAILED
@@ -193,12 +200,6 @@ object LlmBridge {
 
     /* The device's total memory in bytes, as Android reports it */
     fun totalMemory(context: Context): Long = memoryInfo(context).totalMem
-
-
-    private fun hasMemoryFor(context: Context, modelBytes: Long): Boolean {
-        val info: ActivityManager.MemoryInfo = memoryInfo(context)
-        return !info.lowMemory && info.availMem >= modelBytes + MEMORY_HEADROOM_BYTES
-    }
 
 
     private fun memoryInfo(context: Context): ActivityManager.MemoryInfo {
