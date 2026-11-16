@@ -57,12 +57,12 @@ jobs:
       # The control question of the app's trial run, with greedy decoding: the answer must name
       # the city. Asked three times: as the app loads the model, with the file read into memory,
       # and with the weights left in their file layout; then with the worker threads kept between
-      # calls and with them bound to two CPUs.
+      # calls, with them bound to two CPUs, and with these settings changed back and forth.
       - name: Ask the control question
         run: |
           printf '' > empty.txt
           printf 'Schreibe einen kurzen Satz über Berlin.' > question.txt
-          for how in fd fd-nommap fd-norepack fd-pooled fd-bound; do
+          for how in fd fd-nommap fd-norepack fd-pooled fd-bound fd-switch; do
             echo "::group::$how"
             build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf "$how" empty.txt question.txt 40 0 Berlin
             echo "::endgroup::"
@@ -76,3 +76,14 @@ jobs:
           printf 'Schreibe einen kurzen Satz über Berlin.' > first.txt
           printf 'Schreibe einen kurzen Satz über Hamburg.' > second.txt
           build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf reuse instruction.txt first.txt 40 0 Berlin second.txt Hamburg
+
+      # The same with a memory checker, once: changing the thread settings freed a thread pool
+      # that llama.cpp still touched. It hung an emulator and nothing else noticed.
+      - name: Memory check (AddressSanitizer)
+        if: matrix.name == 'x86_64'
+        run: |
+          cmake -S llm/src/hosttest -B build/hosttest-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS=-fsanitize=address -DCMAKE_CXX_FLAGS=-fsanitize=address -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
+          cmake --build build/hosttest-asan -j "$(nproc)"
+          export ASAN_OPTIONS=detect_leaks=0
+          build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf fd-switch empty.txt question.txt 40 0 Berlin
+          build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf reuse instruction.txt first.txt 40 0 Berlin second.txt Hamburg

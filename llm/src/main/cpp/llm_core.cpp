@@ -31,6 +31,8 @@ struct Session {
     std::vector<llama_token> cached;
     /* worker threads kept between calls, and the CPUs they and the calling thread are bound to */
     ggml_threadpool * pool = nullptr;
+    /* pools no longer in use that llama.cpp may still touch once, see retire_pool() */
+    std::vector<ggml_threadpool *> retired;
     std::vector<int> cpus;
 };
 
@@ -77,11 +79,20 @@ private:
     cpu_set_t previous;
 };
 
-void drop_pool(Session * session) {
+/* Takes the session's pool out of use without freeing it yet: the CPU backend keeps a pointer to the
+   pool it used last and pauses that pool when the next computation comes with another one. Freeing it
+   here would let the backend lock a freed mutex (it hung an emulator). */
+void retire_pool(Session * session) {
     if (session->pool == nullptr) return;
     llama_detach_threadpool(session->context);
-    ggml_threadpool_free(session->pool);
+    session->retired.push_back(session->pool);
     session->pool = nullptr;
+}
+
+/* Only after a computation with the current setting has run: the backend has let go of the old pools */
+void free_retired(Session * session) {
+    for (ggml_threadpool * pool : session->retired) ggml_threadpool_free(pool);
+    session->retired.clear();
 }
 
 void forget(Session * session) {
@@ -249,6 +260,7 @@ bool generate(Session * session, const std::string & system, const std::string &
             if (llama_decode(session->context, llama_batch_get_one(tokens.data() + offset, length)) != 0) { forget(session); return false; }
             if (session->cancelled.load()) { forget(session); return false; }
         }
+        free_retired(session);
         const long generation_start = now_ms();
 
         llama_sampler * sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
@@ -309,7 +321,7 @@ bool configure(Session * session, int threads, bool pooled, const std::vector<in
     threads = std::max(1, threads);
     // more threads than CPUs to run them on would only get in each other's way
     if (!cpus.empty()) threads = std::min(threads, static_cast<int>(cpus.size()));
-    drop_pool(session);
+    retire_pool(session);
     session->cpus.clear();
     llama_set_n_threads(session->context, threads, threads);
     if (!pooled && cpus.empty()) return true;
@@ -349,9 +361,11 @@ void cancel(Session * session) {
 
 void release(Session * session) {
     if (session == nullptr) return;
-    drop_pool(session);
+    // the context first: it is the one holding pointers to the pools
     llama_free(session->context);
     llama_model_free(session->model);
+    if (session->pool != nullptr) ggml_threadpool_free(session->pool);
+    free_retired(session);
     delete session;
 }
 

@@ -2,13 +2,14 @@
  * llm_host.cpp
  * Runs the app's language-model core on the build machine with a real model.
  *
- *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack|fd-pooled|fd-bound <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
+ *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack|fd-pooled|fd-bound|fd-switch <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
  *   llm_host <model.gguf> reuse <system.txt> <user.txt> <max_tokens> <temperature> <expected word> <second user.txt> <second expected word>
  *
  * Prints the formatted prompt, its first token ids, the answer and the timings.
  * Exit code 0 when an answer was generated.
  *
  * fd-pooled keeps the worker threads between calls; fd-bound also binds them to the first two CPUs.
+ * fd-switch changes these settings back and forth between requests, as the trial run does.
  * reuse asks two requests with the same instruction one after the other, as two dictations in the
  * same writing mode: the second must build on the first (reused tokens) and still answer correctly.
  */
@@ -20,6 +21,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "llm_core.h"
@@ -84,6 +86,25 @@ int main(int argc, char ** argv) {
     std::printf("--- stats ---\nprompt %ld tokens in %ld ms, generated %ld tokens in %ld ms\n",
                 stats.prompt_tokens, stats.prompt_ms, stats.generated_tokens, stats.generation_ms);
     if (!ok) { llm::release(session); return 1; }
+    if (how == "fd-switch") {
+        // every change replaces or drops a thread pool; the answer must stay the same and nothing may hang
+        const std::vector<std::pair<bool, std::vector<int>>> settings = {{true, {}}, {true, {0}}, {true, {0, 1}}, {true, {4000}}, {false, {}}, {true, {}}, {false, {}}};
+        for (const auto & setting : settings) {
+            llm::configure(session, threads, setting.first, setting.second);
+            for (int round = 0; round < 2; round++) {
+                std::string again;
+                if (!llm::generate(session, system, user, max_tokens, temperature, again) || again != answer) {
+                    std::fprintf(stderr, "after a change of settings the answer failed or differs:\n%s\n", again.c_str());
+                    llm::release(session);
+                    return 5;
+                }
+            }
+        }
+        // and a change right before the release, with no computation in between
+        llm::configure(session, threads, true, {});
+        llm::configure(session, threads, true, {});
+        std::printf("--- %zu changes of settings: same answer each time ---\n", settings.size());
+    }
     // with an expected word the answer itself is checked, not just that there is one
     if (argc > 7 && answer.find(argv[7]) == std::string::npos) {
         std::fprintf(stderr, "the answer does not contain '%s'\n", argv[7]);
