@@ -33,7 +33,7 @@ class LlmNativeDeviceTest {
         return LlmNative.load(descriptor.detachFd(), 512, 2)
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun bothNativeLibrariesLiveInOneProcess() {
         // whisper.cpp and llama.cpp each carry their own ggml; they must not collide
         System.loadLibrary("whisper_jni")
@@ -41,7 +41,7 @@ class LlmNativeDeviceTest {
         assertTrue(LlmNative.ensureLibrary())
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun loadsGeneratesAndReleases() {
         val file = modelFile()
         System.loadLibrary("whisper_jni")
@@ -70,7 +70,7 @@ class LlmNativeDeviceTest {
         }
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun aSecondRequestBuildsOnTheFirst() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())
@@ -99,7 +99,7 @@ class LlmNativeDeviceTest {
         }
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun threadPoolAndCoreBindingWork() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())
@@ -122,7 +122,7 @@ class LlmNativeDeviceTest {
         }
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun tooLongARequestFailsCleanly() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())
@@ -136,7 +136,7 @@ class LlmNativeDeviceTest {
         }
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun aFileThatIsNoModelIsRejected() {
         assertTrue(LlmNative.ensureLibrary())
         val bogus = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "bogus.gguf")

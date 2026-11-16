@@ -318,6 +318,9 @@ bool configure(Session * session, int threads, bool pooled, const std::vector<in
     // CPU placement is compiled in for glibc only, not for Android
     const Binding binding(cpus);
     struct ggml_threadpool_params params = ggml_threadpool_params_default(threads);
+    // the workers sleep between steps instead of spinning: no speed lost in measurements, and nothing
+    // burns a core (or the battery) while the model waits
+    params.poll = 0;
     session->pool = ggml_threadpool_new(&params);
     if (session->pool == nullptr) {
         report(1, "Unable to create the thread pool, running without one.");
