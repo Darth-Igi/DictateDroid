@@ -62,12 +62,15 @@ jobs:
       # A green run that executed nothing would prove nothing: read the result files and
       # insist on the whole suite having run without a failure.
       - name: Count the tests that ran on the device
+        if: always()
         run: |
           # the result file is named after the device ("TEST-test(AVD) - 10.xml"): mind the spaces
           find app/build/outputs/androidTest-results -name 'TEST-*.xml' -print0 | xargs -0 -r cat > all-results.xml
           [ -s all-results.xml ] || { echo "no result files found" >&2; exit 1; }
           sum() { grep -o "<testsuite [^>]*" all-results.xml | grep -o " $1=\"[0-9]*\"" | grep -o '[0-9]*' | paste -sd+ | bc; }
           tests=$(sum tests); failures=$(sum failures); errors=$(sum errors); skipped=$(sum skipped)
+          # name what failed right here in the log: the report itself is only in the artifact
+          grep -B1 -A12 -E "<(failure|error)" all-results.xml | cut -c1-400 | head -80 || true
           echo "Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped"
           echo "### Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped" >> "$GITHUB_STEP_SUMMARY"
           [ "$tests" -ge 157 ] && [ "$failures" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$skipped" -eq 0 ]
