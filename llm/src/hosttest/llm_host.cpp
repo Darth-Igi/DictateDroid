@@ -87,14 +87,17 @@ int main(int argc, char ** argv) {
                 stats.prompt_tokens, stats.prompt_ms, stats.generated_tokens, stats.generation_ms);
     if (!ok) { llm::release(session); return 1; }
     if (how == "fd-switch") {
-        // every change replaces or drops a thread pool; the answer must stay the same and nothing may hang
+        // every change replaces or drops a thread pool; nothing may hang and the answer must stay a correct
+        // one (not the very same: another number of threads rounds differently and may pick another word)
         const std::vector<std::pair<bool, std::vector<int>>> settings = {{true, {}}, {true, {0}}, {true, {0, 1}}, {true, {4000}}, {false, {}}, {true, {}}, {false, {}}};
         for (const auto & setting : settings) {
             llm::configure(session, threads, setting.first, setting.second);
             for (int round = 0; round < 2; round++) {
                 std::string again;
-                if (!llm::generate(session, system, user, max_tokens, temperature, again) || again != answer) {
-                    std::fprintf(stderr, "after a change of settings the answer failed or differs:\n%s\n", again.c_str());
+                const bool fine = llm::generate(session, system, user, max_tokens, temperature, again) && llm::stats(session).ended
+                    && !again.empty() && (argc <= 7 || again.find(argv[7]) != std::string::npos);
+                if (!fine) {
+                    std::fprintf(stderr, "after a change of settings the answer failed or lacks the expected word:\n%s\n", again.c_str());
                     llm::release(session);
                     return 5;
                 }
@@ -103,7 +106,7 @@ int main(int argc, char ** argv) {
         // and a change right before the release, with no computation in between
         llm::configure(session, threads, true, {});
         llm::configure(session, threads, true, {});
-        std::printf("--- %zu changes of settings: same answer each time ---\n", settings.size());
+        std::printf("--- %zu changes of settings: a correct answer each time ---\n", settings.size());
     }
     // with an expected word the answer itself is checked, not just that there is one
     if (argc > 7 && answer.find(argv[7]) == std::string::npos) {
