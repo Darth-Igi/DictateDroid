@@ -40,17 +40,25 @@ object TranscriptProcessor {
        (ported from Blitztext), which has no Android dependency and is covered by unit tests.
        language is the ISO code the dictation was transcribed in, or null when whisper detected it itself. */
     fun process(transcript: String, language: String?): String {
-        val systemLocale: Locale = Locale.getDefault()
-        val variant: GermanVariant = GermanVariant.fromRawValue(PreferencesHelper.loadGermanVariant())
         val postProcessor = TranscriptPostProcessor(
-            customTerms = DictionaryText.parseTerms(PreferencesHelper.loadCustomTermsText()),
+            customTerms = customTerms(),
             replacements = DictionaryText.parseReplacements(PreferencesHelper.loadReplacementsText()),
             correctCustomTerms = PreferencesHelper.loadCorrectCustomTerms(),
             removeFillerWords = PreferencesHelper.loadRemoveFillerWords(),
             language = language ?: TranscriptPostProcessor.automaticLanguage,
-            swissSpelling = variant.isSwiss(systemIsSwiss = GermanVariant.isSwiss(systemLocale, listOf(systemLocale.toLanguageTag())))
+            swissSpelling = usesSwissSpelling()
         )
         return postProcessor.process(transcript)
+    }
+
+    /* The user's custom terms: names and words to be written exactly like this */
+    fun customTerms(): List<String> = DictionaryText.parseTerms(PreferencesHelper.loadCustomTermsText())
+
+    /* Whether German is written the Swiss way (ss for ß): as set, or following the system language */
+    fun usesSwissSpelling(): Boolean {
+        val systemLocale: Locale = Locale.getDefault()
+        val variant: GermanVariant = GermanVariant.fromRawValue(PreferencesHelper.loadGermanVariant())
+        return variant.isSwiss(systemIsSwiss = GermanVariant.isSwiss(systemLocale, listOf(systemLocale.toLanguageTag())))
     }
 
 }

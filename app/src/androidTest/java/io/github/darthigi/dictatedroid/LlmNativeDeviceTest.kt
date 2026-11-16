@@ -100,6 +100,29 @@ class LlmNativeDeviceTest {
     }
 
     @Test(timeout = 120_000)
+    fun theInstructionCanBeReadAhead() {
+        val file = modelFile()
+        assertTrue(LlmNative.ensureLibrary())
+        val handle = load(file)
+        assertNotEquals(0L, handle)
+        try {
+            val instruction = "You tell short stories about animals and children who play in the garden."
+            // nothing to write: the model only reads, and returns an empty answer
+            assertEquals("", LlmNative.generate(handle, instruction, "", 0, 0.0f))
+            val prepared = LlmNative.generate(handle, instruction, "The little dog", 12, 0.0f)
+            assertTrue("nothing reused: ${LlmNative.stats(handle)}", LlmNative.stats(handle).reusedTokens > 0)
+            val fresh = load(file)
+            try {
+                assertEquals(LlmNative.generate(fresh, instruction, "The little dog", 12, 0.0f), prepared)
+            } finally {
+                LlmNative.release(fresh)
+            }
+        } finally {
+            LlmNative.release(handle)
+        }
+    }
+
+    @Test(timeout = 120_000)
     fun threadPoolAndCoreBindingWork() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())

@@ -103,10 +103,8 @@
     <string name="llm_trial_compare_title">Speed comparison (model loaded, the two sample sentences in turn):</string>
     <string name="llm_trial_compare_line">%1$s: reading %2$s tokens/s · writing %3$s tokens/s · total %4$s s</string>
     <string name="llm_trial_compare_failed">%1$s: failed</string>
-    <string name="llm_trial_tuning_usual">As now (%1$d threads, started anew each time)</string>
-    <string name="llm_trial_tuning_usual_again">As now, once more at the end</string>
-    <string name="llm_trial_tuning_pooled">%1$d threads, kept running</string>
-    <string name="llm_trial_tuning_bound">%1$d threads, bound to the fast cores</string>
+    <string name="llm_trial_tuning_pooled">As in normal use (%1$d threads, kept running)</string>
+    <string name="llm_trial_tuning_former">As up to 0.2.3 (%1$d threads, started anew each time)</string>
     <string name="llm_trial_cores">Cores (maximum MHz): %1$s · fast cores: %2$s</string>
     <string name="llm_trial_cores_no_choice">no choice possible</string>
     <string name="llm_trial_thermal">Thermal status (0 = normal, 3 and above = throttled): %1$d before, %2$d after</string>
@@ -164,6 +162,14 @@
     <string name="input_view_permission_denied">Microphone access needed. Tap to grant.</string>
     <string name="input_view_transcribing">Transcribing…</string>
     <string name="input_view_no_speech">Nothing recognized</string>
+    <string name="input_view_rewriting">Rewriting…</string>
+    <string name="input_view_mode_verbatim">Verbatim</string>
+    <string name="input_view_mode_clean">Clean</string>
+    <string name="input_view_mode_calm">Calm</string>
+    <string name="input_view_mode_emoji">Emoji</string>
+    <string name="input_view_undo_rewrite">Put in word for word</string>
+    <string name="input_view_rewrite_failed">Inserted word for word: %1$s</string>
+    <string name="descr_mode_switcher">Writing mode</string>
 
     <!-- input view: punctuation popup on the space key. The first four are the characters the
          popup commits, not merely its labels: the key's own text is what lands in the field, so a

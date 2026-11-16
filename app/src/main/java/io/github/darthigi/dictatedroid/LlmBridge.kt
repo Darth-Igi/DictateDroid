@@ -90,8 +90,8 @@ object LlmBridge {
 
     /* Rewrites a transcript in the given mode. Never throws and never loses the dictation: on any
        failure the outcome carries the fallback text and the reason. */
-    suspend fun rewrite(context: Context, mode: WritingMode, transcript: String, fallback: String, swissSpelling: Boolean, tuning: Tuning = defaultTuning()): Outcome {
-        val request: RewriteRequest = Rewrite.request(mode, transcript, swissSpelling = swissSpelling)
+    suspend fun rewrite(context: Context, mode: WritingMode, transcript: String, fallback: String, swissSpelling: Boolean, tuning: Tuning = defaultTuning(), protectedTerms: List<String> = emptyList()): Outcome {
+        val request: RewriteRequest = Rewrite.request(mode, transcript, protectedTerms = protectedTerms, swissSpelling = swissSpelling)
             ?: return Outcome(fallback, null, null, 0L)
         return try {
             withContext(llmDispatcher) { rewriteOnDispatcher(context.applicationContext, request, transcript, fallback, swissSpelling, tuning) }
@@ -104,17 +104,52 @@ object LlmBridge {
     }
 
 
+    /* Gets a writing mode ready while the user is still speaking: loads the model and lets it read the
+       instruction of the mode, so the dictation that follows only has to be read itself. Never throws; when it
+       cannot prepare (no model, too little memory), the rewrite that follows reports why. */
+    suspend fun prepare(context: Context, mode: WritingMode, swissSpelling: Boolean, protectedTerms: List<String> = emptyList()) {
+        // the request of an empty dictation: instruction and frame are those of the real one
+        val request: RewriteRequest = Rewrite.request(mode, "", protectedTerms = protectedTerms, swissSpelling = swissSpelling) ?: return
+        try {
+            withContext(llmDispatcher) {
+                idleReleaseJob?.cancel()
+                if (ensureModelLoaded(context.applicationContext) == null) {
+                    applyTuning(defaultTuning())
+                    val activeHandle: Long = handle
+                    val canceller = coroutineContext.job.invokeOnCompletion { cause -> if (cause != null) LlmNative.cancel(activeHandle) }
+                    try {
+                        // no tokens to write: the model only reads
+                        LlmNative.generate(activeHandle, request.system, request.user, 0, 0.0f)
+                    } finally {
+                        canceller.dispose()
+                    }
+                    scheduleIdleRelease()
+                }
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            CrashLogHelper.record("Preparing the writing mode failed", exception)
+        }
+    }
+
+
+    /* Applies thread settings to the loaded model unless they are in effect already */
+    private fun applyTuning(tuning: Tuning) {
+        if (tuning == appliedTuning) return
+        // a refused binding is no failure: the model then computes unbound
+        if (!LlmNative.configure(handle, tuning.threads, tuning.pooled, tuning.cores)) Log.w(TAG, "The system refused to bind the model to cores ${tuning.cores}.")
+        appliedTuning = tuning
+    }
+
+
     private suspend fun rewriteOnDispatcher(context: Context, request: RewriteRequest, transcript: String, fallback: String, swissSpelling: Boolean, tuning: Tuning): Outcome {
         idleReleaseJob?.cancel()
         val loadStart: Long = SystemClock.elapsedRealtime()
         val failure: Failure? = ensureModelLoaded(context)
         val loadMillis: Long = SystemClock.elapsedRealtime() - loadStart
         if (failure != null) return Outcome(fallback, failure, null, loadMillis, lastDiagnostics)
-        if (tuning != appliedTuning) {
-            // a refused binding is no failure: the model then computes unbound
-            if (!LlmNative.configure(handle, tuning.threads, tuning.pooled, tuning.cores)) Log.w(TAG, "The system refused to bind the model to cores ${tuning.cores}.")
-            appliedTuning = tuning
-        }
+        applyTuning(tuning)
 
         // an answer is about as long as the dictation; leave room for a longer rewording, never the whole context
         val maxTokens: Int = (transcript.length / 2 + 120).coerceIn(160, 700)
@@ -250,13 +285,36 @@ object LlmBridge {
     )
 
 
+    /* A sentence for each reason a writing mode can fall back to the verbatim text */
+    fun failureText(context: Context, failure: Failure): String = context.getString(
+        when (failure) {
+            Failure.UNSUPPORTED_CPU -> R.string.llm_failure_unsupported_cpu
+            Failure.NO_MODEL -> R.string.llm_failure_no_model
+            Failure.MODEL_UNREADABLE -> R.string.llm_failure_model_unreadable
+            Failure.NOT_ENOUGH_MEMORY -> R.string.llm_failure_not_enough_memory
+            Failure.LOAD_FAILED -> R.string.llm_failure_load_failed
+            Failure.GENERATION_FAILED -> R.string.llm_failure_generation_failed
+            Failure.NOT_AN_EDIT -> R.string.llm_failure_not_an_edit
+        }
+    )
+
+
     /* The number of threads a normal run uses on this device */
     fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
 
 
-    /* How a normal run computes. Unbound and without a kept thread pool until measurements on real phones
-       (the trial run compares the alternatives) show what is faster. */
-    fun defaultTuning(): Tuning = Tuning(defaultThreads(), pooled = false, cores = emptyList())
+    /* How a normal run computes: worker threads kept between tokens, not bound to cores. Measured on a
+       Pixel 8 Pro (0.2.3): 9.7 tokens/s with kept threads against 5.5 to 6.8 with threads started for every
+       token; binding to the fast cores gained nothing on top. */
+    fun defaultTuning(): Tuning = Tuning(defaultThreads(), pooled = true, cores = emptyList())
+
+
+    /* The setting up to 0.2.3, kept for comparison in the trial run */
+    fun formerTuning(): Tuning = Tuning(defaultThreads(), pooled = false, cores = emptyList())
+
+
+    /* Whether the writing modes can be offered at all: a model is selected and the processor can run it */
+    fun isAvailable(): Boolean = PreferencesHelper.loadLlmModelUri().isNotEmpty() && LlmNative.isSupportedCpu()
 
 
     /* The maximum frequency of each core in kHz as the kernel reports it, null where it cannot be read */

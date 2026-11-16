@@ -107,6 +107,56 @@
 
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
+    <!-- writing modes: what the language model makes of a dictation. Only shown when a language model is
+         selected, the processor can run it and the field is no password field. -->
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/mode_switcher"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:contentDescription="@string/descr_mode_switcher"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/language_switcher"
+        app:selectionRequired="true"
+        app:singleSelection="true"
+        tools:visibility="visible">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_button_verbatim"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/input_view_mode_verbatim"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_button_clean"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/input_view_mode_clean"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_button_calm"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/input_view_mode_calm"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_button_emoji"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/input_view_mode_emoji"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
+
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
     <!-- space: styled as a soft-keyboard key (flat rounded rect, functional-key color);
          lets a transcript be re-spaced after a backspace without leaving the panel -->
 
@@ -174,7 +224,7 @@
         app:indicatorSize="16dp"
         app:layout_constraintEnd_toEndOf="@+id/language_switcher"
         app:layout_constraintStart_toStartOf="@+id/language_switcher"
-        app:layout_constraintTop_toBottomOf="@+id/language_switcher"
+        app:layout_constraintTop_toBottomOf="@+id/mode_switcher"
         app:trackThickness="2dp" />
 
     <TextView
@@ -195,12 +245,36 @@
     <!-- transient "nothing recognized" hint (P7.3): centered in the countdown band, shown briefly after an empty transcript -->
     <TextView
         android:id="@+id/no_speech_text"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:ellipsize="end"
         android:gravity="center"
+        android:maxLines="2"
         android:text="@string/input_view_no_speech"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurface"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@+id/status_spinner"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/status_spinner"
+        tools:visibility="gone" />
+
+    <!-- after a rewritten dictation: puts the word-for-word text in its place. Shares the status band. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/undo_rewrite_button"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:paddingTop="0dp"
+        android:paddingBottom="0dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:text="@string/input_view_undo_rewrite"
+        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@+id/status_spinner"
         app:layout_constraintEnd_toEndOf="parent"

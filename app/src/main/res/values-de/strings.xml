@@ -86,10 +86,8 @@
     <string name="llm_trial_compare_title">Tempovergleich (Modell geladen, beide Beispielsätze im Wechsel):</string>
     <string name="llm_trial_compare_line">%1$s: Lesen %2$s Tokens/s · Schreiben %3$s Tokens/s · Gesamt %4$s s</string>
     <string name="llm_trial_compare_failed">%1$s: fehlgeschlagen</string>
-    <string name="llm_trial_tuning_usual">Wie bisher (%1$d Threads, jedes Mal neu gestartet)</string>
-    <string name="llm_trial_tuning_usual_again">Wie bisher, zum Schluss noch einmal</string>
-    <string name="llm_trial_tuning_pooled">%1$d Threads, dauerhaft laufend</string>
-    <string name="llm_trial_tuning_bound">%1$d Threads, an die schnellen Kerne gebunden</string>
+    <string name="llm_trial_tuning_pooled">Wie im normalen Betrieb (%1$d Threads, dauerhaft laufend)</string>
+    <string name="llm_trial_tuning_former">Wie bis 0.2.3 (%1$d Threads, jedes Mal neu gestartet)</string>
     <string name="llm_trial_cores">Kerne (Höchstfrequenz in MHz): %1$s · schnelle Kerne: %2$s</string>
     <string name="llm_trial_cores_no_choice">keine Auswahl möglich</string>
     <string name="llm_trial_thermal">Wärmestatus (0 = normal, ab 3 gedrosselt): vorher %1$d, nachher %2$d</string>
@@ -138,6 +136,14 @@
     <string name="input_view_permission_denied">Mikrofonzugriff erforderlich. Tippen, um ihn zu erlauben.</string>
     <string name="input_view_transcribing">Transkribiere…</string>
     <string name="input_view_no_speech">Nichts erkannt</string>
+    <string name="input_view_rewriting">Formuliere …</string>
+    <string name="input_view_mode_verbatim">Wortgenau</string>
+    <string name="input_view_mode_clean">Sauber</string>
+    <string name="input_view_mode_calm">Ruhig</string>
+    <string name="input_view_mode_emoji">Emoji</string>
+    <string name="input_view_undo_rewrite">Wortgenau einsetzen</string>
+    <string name="input_view_rewrite_failed">Wortgenau eingefügt: %1$s</string>
+    <string name="descr_mode_switcher">Schreibmodus</string>
     <string name="descr_punctuation_key_comma">Komma einfügen</string>
     <string name="descr_punctuation_key_period">Punkt einfügen</string>
     <string name="descr_punctuation_key_question">Fragezeichen einfügen</string>

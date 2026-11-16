@@ -27,6 +27,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.Window
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -52,11 +54,16 @@ import io.github.darthigi.dictatedroid.helpers.RecorderHelper
 import io.github.darthigi.dictatedroid.text.HallucinationFilter
 import io.github.darthigi.dictatedroid.text.InsertionFitter
 import io.github.darthigi.dictatedroid.text.SensitiveField
+import io.github.darthigi.dictatedroid.text.UndoInsertion
+import io.github.darthigi.dictatedroid.text.WritingMode
 import io.github.darthigi.dictatedroid.ui.InputViewLayoutHolder
 
 
 /* How long the transient "nothing recognized" hint stays on the panel */
 private const val NO_SPEECH_FEEDBACK_MILLIS: Long = 1500L
+
+/* How long the reason stays on screen when a writing mode fell back to the word-for-word text */
+private const val REWRITE_HINT_MILLIS: Long = 5000L
 
 /* Pause between word deletions while backspace stays held */
 private const val WORD_DELETE_REPEAT_MILLIS: Long = 750L
@@ -97,6 +104,16 @@ class VoiceInputService: InputMethodService () {
 
     /* The in-flight transcription coroutine; cancelled when the user leaves the input view so it can't commit into another field */
     private var transcriptionJob: Job? = null
+
+    /* Gets the language model ready while the user is still speaking */
+    private var prepareJob: Job? = null
+
+    /* After a rewritten dictation: the text that was inserted and the word-for-word text that can take its place */
+    private var undoInserted: String? = null
+    private var undoVerbatim: String? = null
+
+    /* Why the last dictation went in word for word although a writing mode was chosen; shown once the busy state clears */
+    private var rewriteHint: String? = null
 
     /* Repeats word deletions while backspace stays held; cancelled on release */
     private var wordDeleteJob: Job? = null
@@ -183,7 +200,10 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.settingsButton.setOnClickListener { openSettings() }
         layoutHolder.keyboardButton.setOnClickListener { switchBackToKeyboard() }
         // space: a tap acts like a hardware space key
-        layoutHolder.spaceBarButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_SPACE) }
+        layoutHolder.spaceBarButton.setOnClickListener {
+            clearUndo()
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_SPACE)
+        }
         // holding space opens the punctuation popup; returning true also swallows the pending click,
         // so a hold never types a space on release — only a plain tap does
         layoutHolder.spaceBarButton.setOnLongClickListener {
@@ -206,7 +226,10 @@ class VoiceInputService: InputMethodService () {
             false
         }
         // backspace: a tap acts like a hardware backspace, holding deletes word by word until release
-        layoutHolder.backspaceButton.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+        layoutHolder.backspaceButton.setOnClickListener {
+            clearUndo()
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
         layoutHolder.backspaceButton.setOnLongClickListener {
             startWordDelete()
             true
@@ -231,6 +254,19 @@ class VoiceInputService: InputMethodService () {
             }
         }
         // push-to-talk: hold the mic to record, release to stop and hand the samples off
+        // the chosen writing mode is kept across sessions
+        layoutHolder.modeSwitcher.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                val mode: WritingMode = when (checkedId) {
+                    layoutHolder.modeButtonClean.id -> WritingMode.CLEAN
+                    layoutHolder.modeButtonCalm.id -> WritingMode.CALM
+                    layoutHolder.modeButtonEmoji.id -> WritingMode.EMOJI
+                    else -> WritingMode.VERBATIM
+                }
+                PreferencesHelper.saveWritingMode(mode.rawValue)
+            }
+        }
+        layoutHolder.undoRewriteButton.setOnClickListener { undoRewrite() }
         layoutHolder.recordButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -309,14 +345,26 @@ class VoiceInputService: InputMethodService () {
         refreshModelState()
         // re-read the language mode/favourites (settings may have changed) and reflect them on the panel
         configureLanguageSwitcher()
+        // a language model may have been selected or removed, and the field may be a password field
+        configureModeSwitcher()
         // settings may have switched the panel gestures on or off since the last show
         panelGesturesEnabled = PreferencesHelper.loadPanelGesturesEnabled()
+    }
+
+
+    /* Overrides onStartInputView from InputMethodService */
+    override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(editorInfo, restarting)
+        // another field: no writing modes in a password field, and nothing left to undo from the field before
+        if (::layoutHolder.isInitialized) configureModeSwitcher()
+        if (!restarting) clearUndo()
     }
 
 
     /* Overrides onFinishInputView from InputMethodService */
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        clearUndo()
         // leaving the panel: abandon any in-flight capture, cancel a running transcription so it can't commit into
         // another field, and drop the transient hint — a later return starts from a clean baseline
         abandonRecording()
@@ -385,9 +433,81 @@ class VoiceInputService: InputMethodService () {
         if (RecorderHelper.start()) {
             // clear any lingering "nothing recognized" hint before the recording indicator reclaims the same slot
             hideNoSpeechFeedback()
+            clearUndo()
             showRecordingState(true)
             startCountdown()
+            prepareWritingMode()
         }
+    }
+
+
+    /* While the user speaks, the speech model is idle: let the language model load and read the instruction of
+       the chosen writing mode now, so the wait after the dictation is short */
+    private fun prepareWritingMode() {
+        val mode: WritingMode = activeWritingMode()
+        if (mode == WritingMode.VERBATIM) return
+        prepareJob?.cancel()
+        prepareJob = serviceScope.launch {
+            LlmBridge.prepare(this@VoiceInputService, mode, TranscriptProcessor.usesSwissSpelling(), TranscriptProcessor.customTerms())
+        }
+    }
+
+
+    /* The writing mode a dictation goes through now: the one chosen on the panel, or word for word when the
+       writing modes are not on offer (no language model, a password field) */
+    private fun activeWritingMode(): WritingMode {
+        if (!LlmBridge.isAvailable() || isSensitiveField()) return WritingMode.VERBATIM
+        return WritingMode.entries.firstOrNull { it.rawValue == PreferencesHelper.loadWritingMode() } ?: WritingMode.VERBATIM
+    }
+
+
+    /* Shows the row of writing modes when they are on offer and marks the chosen one */
+    private fun configureModeSwitcher() {
+        val offered: Boolean = LlmBridge.isAvailable() && !isSensitiveField()
+        layoutHolder.modeSwitcher.visibility = if (offered) View.VISIBLE else View.GONE
+        if (!offered) return
+        val chosen: WritingMode = WritingMode.entries.firstOrNull { it.rawValue == PreferencesHelper.loadWritingMode() } ?: WritingMode.VERBATIM
+        layoutHolder.modeSwitcher.check(
+            when (chosen) {
+                WritingMode.VERBATIM -> layoutHolder.modeButtonVerbatim.id
+                WritingMode.CLEAN -> layoutHolder.modeButtonClean.id
+                WritingMode.CALM -> layoutHolder.modeButtonCalm.id
+                WritingMode.EMOJI -> layoutHolder.modeButtonEmoji.id
+            }
+        )
+    }
+
+
+    /* Offers to put the word-for-word text in place of the rewritten one just inserted */
+    private fun offerUndo(inserted: String, verbatim: String) {
+        if (inserted == verbatim) return
+        undoInserted = inserted
+        undoVerbatim = verbatim
+        if (::layoutHolder.isInitialized) layoutHolder.undoRewriteButton.visibility = View.VISIBLE
+    }
+
+
+    /* Withdraws the offer: another key was used, another dictation started, or the field changed */
+    private fun clearUndo() {
+        undoInserted = null
+        undoVerbatim = null
+        if (::layoutHolder.isInitialized) layoutHolder.undoRewriteButton.visibility = View.GONE
+    }
+
+
+    /* Replaces the rewritten text with what was said — only while it still stands right before the cursor */
+    private fun undoRewrite() {
+        val inserted: String = undoInserted ?: return clearUndo()
+        val verbatim: String = undoVerbatim ?: return clearUndo()
+        clearUndo()
+        val inputConnection: InputConnection = currentInputConnection ?: return
+        if (isSensitiveField()) return
+        if (!UndoInsertion.canReplace(inputConnection.getTextBeforeCursor(inserted.length, 0), inserted)) return
+        // one edit, so the editor never sees the field without either text
+        inputConnection.beginBatchEdit()
+        inputConnection.deleteSurroundingText(inserted.length, 0)
+        inputConnection.commitText(verbatim, 1)
+        inputConnection.endBatchEdit()
     }
 
 
@@ -412,6 +532,7 @@ class VoiceInputService: InputMethodService () {
         showBusyState(true)
         // set when inference ran but produced no usable text — the hint is shown once the busy state clears
         var recognizedNothing = false
+        rewriteHint = null
         try {
             // an accidental tap: a short recording without a stretch of speech — skip the model, whisper would
             // only invent a "Thank you." for it
@@ -446,6 +567,8 @@ class VoiceInputService: InputMethodService () {
         }
         // showBusyState(false) clears the shared indicator slot, so surface the hint only afterwards
         if (recognizedNothing) showNoSpeechFeedback()
+        else rewriteHint?.let { hint -> showNoSpeechFeedback(hint, REWRITE_HINT_MILLIS) }
+        rewriteHint = null
     }
 
 
@@ -477,6 +600,7 @@ class VoiceInputService: InputMethodService () {
     /* Deletes the word before the cursor including surplus whitespace, keeping exactly one separator character
        (space or newline) between the remaining text and the cursor; returns whether anything was deleted */
     private fun deletePreviousWord(): Boolean {
+        clearUndo()
         val inputConnection = currentInputConnection ?: return false
         // a password field is never read: delete one character per repeat instead of a word
         if (isSensitiveField()) {
@@ -508,49 +632,74 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Cleans the transcript (invented text, fillers, dictionary, e-mail addresses, times) and commits it at the
-       cursor, fitted to the text around it; returns whether anything was committed */
-    private fun commitTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
-        // A dictation is never lost: should any step of the clean-up fail, the text goes in exactly as whisper
-        // wrote it, and the error is kept for the settings screen.
-        return try {
-            commitCleanedTranscript(transcript, samples, language)
+    /* Cleans the transcript (invented text, fillers, dictionary, e-mail addresses, times), sends it through the
+       chosen writing mode and commits it at the cursor, fitted to the text around it; returns whether anything
+       was committed. A dictation is never lost: whatever fails, the text goes in as it was said. */
+    private suspend fun commitTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
+        val sensitive: Boolean = isSensitiveField()
+        val verbatim: String = try {
+            val spoken: String = TranscriptProcessor.withoutHallucinations(transcript, samples)
+            // empty or whitespace-only means nothing was recognized — commit nothing; the caller shows a subtle hint instead
+            if (spoken.isBlank()) return false
+            // a password field gets exactly what was said: no clean-up
+            if (sensitive) spoken.trim() else TranscriptProcessor.process(spoken, language)
         } catch (exception: Exception) {
             CrashLogHelper.record("Text clean-up failed, inserted the plain transcript", exception)
-            val plain: String = transcript.trim()
-            if (plain.isEmpty()) return false
-            currentInputConnection?.commitText("$plain ", 1)
-            true
+            transcript.trim()
         }
+        if (verbatim.isBlank()) return false
+        if (sensitive) {
+            // a password field is never read and gets no added space
+            currentInputConnection?.commitText(verbatim, 1)
+            return true
+        }
+
+        var rewritten: String? = null
+        val mode: WritingMode = activeWritingMode()
+        if (mode != WritingMode.VERBATIM) {
+            showRewritingState()
+            // never throws except when cancelled (the user left the field): then nothing is committed anywhere
+            val outcome: LlmBridge.Outcome = LlmBridge.rewrite(
+                this, mode, verbatim, fallback = verbatim,
+                swissSpelling = TranscriptProcessor.usesSwissSpelling(),
+                protectedTerms = TranscriptProcessor.customTerms()
+            )
+            if (outcome.failure != null) {
+                rewriteHint = getString(R.string.input_view_rewrite_failed, LlmBridge.failureText(this, outcome.failure))
+            } else {
+                rewritten = outcome.text
+            }
+        }
+        insertDictation(verbatim, rewritten)
+        return true
     }
 
 
-    /* The regular path of commitTranscript: clean, fit, commit */
-    private fun commitCleanedTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
-        val spoken: String = TranscriptProcessor.withoutHallucinations(transcript, samples)
-        // empty or whitespace-only means nothing was recognized — commit nothing; the caller shows a subtle hint instead
-        if (spoken.isBlank()) return false
+    /* Commits a dictation at the cursor: the rewritten text if there is one, else the word-for-word text. With
+       a rewritten text the word-for-word one is kept at hand for the undo button. */
+    private fun insertDictation(verbatim: String, rewritten: String?) {
         // currentInputConnection is null when the field is gone (e.g. the user left mid-transcription) — commits nothing
-        val inputConnection = currentInputConnection ?: return true
-        if (isSensitiveField()) {
-            // a password field is never read and gets exactly what was said: no clean-up, no added space
-            inputConnection.commitText(spoken.trim(), 1)
-            return true
+        val inputConnection: InputConnection = currentInputConnection ?: return
+        // spaces, capitals and the final period follow the text around the cursor; without fitting, a trailing
+        // space keeps consecutive dictations from running together
+        var before = ""
+        var after = ""
+        val fitting: Boolean = PreferencesHelper.loadFitInsertion()
+        if (fitting) {
+            before = inputConnection.getTextBeforeCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
+            after = inputConnection.getTextAfterCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
         }
-        val text: String = TranscriptProcessor.process(spoken, language)
-        if (text.isBlank()) return false
-        // compute the fitted text first, commit once: a failure above leaves the field untouched for the fallback
-        val fitted: String = if (PreferencesHelper.loadFitInsertion()) {
-            // spaces, capitals and the final period follow the text around the cursor
-            val before: String = inputConnection.getTextBeforeCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
-            val after: String = inputConnection.getTextAfterCursor(INSERTION_CONTEXT_CHARS, 0)?.toString() ?: ""
-            InsertionFitter.fit(text, before, after)
-        } else {
-            // append a trailing space so consecutive dictations don't run together
+        fun fitted(text: String): String = try {
+            if (fitting) InsertionFitter.fit(text, before, after) else "$text "
+        } catch (exception: Exception) {
+            CrashLogHelper.record("Fitting the text failed, inserted it plainly", exception)
             "$text "
         }
-        inputConnection.commitText(fitted, 1)
-        return true
+        // compute first, commit once
+        val inserted: String = fitted(rewritten ?: verbatim)
+        val alternative: String? = if (rewritten != null) fitted(verbatim) else null
+        inputConnection.commitText(inserted, 1)
+        if (alternative != null) offerUndo(inserted, alternative)
     }
 
 
@@ -607,13 +756,22 @@ class VoiceInputService: InputMethodService () {
     }
 
 
-    /* Briefly shows the centered "nothing recognized" hint, then auto-hides it */
-    private fun showNoSpeechFeedback() {
+    /* Relabels the busy state for the writing step that follows the transcription */
+    private fun showRewritingState() {
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.statusText.setText(R.string.input_view_rewriting)
+    }
+
+
+    /* Briefly shows a centered hint in the status band, then auto-hides it: "nothing recognized" by default,
+       or why a writing mode fell back to the word-for-word text */
+    private fun showNoSpeechFeedback(text: String = getString(R.string.input_view_no_speech), millis: Long = NO_SPEECH_FEEDBACK_MILLIS) {
         if (!::layoutHolder.isInitialized) return
         noSpeechJob?.cancel()
+        layoutHolder.noSpeechText.text = text
         layoutHolder.noSpeechText.visibility = View.VISIBLE
         noSpeechJob = serviceScope.launch {
-            delay(NO_SPEECH_FEEDBACK_MILLIS)
+            delay(millis)
             layoutHolder.noSpeechText.visibility = View.GONE
             noSpeechJob = null
         }
@@ -671,6 +829,7 @@ class VoiceInputService: InputMethodService () {
        character comes from the key itself, so popup and field can never disagree. No selection, no commit. */
     private fun commitPunctuation(key: TextView?) {
         if (key == null) return
+        clearUndo()
         val inputConnection = currentInputConnection ?: return
         // a password field is never read and gets the bare character, without the space that follows elsewhere
         if (isSensitiveField()) {
@@ -707,6 +866,7 @@ class VoiceInputService: InputMethodService () {
         // cursor keeps up with the finger instead of falling behind it
         val steps: Int = (travel / stepPixels).toInt()
         if (steps == 0) return
+        clearUndo()
         val keyCode: Int = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         repeat(abs(steps)) { sendDownUpKeyEvents(keyCode) }
         cursorSwipeAnchorX += steps * stepPixels
@@ -722,6 +882,7 @@ class VoiceInputService: InputMethodService () {
         if ((inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0) return
         // committed as text, not as a KEYCODE_ENTER event: a multi-line field can still carry a send action,
         // and the key event would fire that action instead of breaking the line
+        clearUndo()
         currentInputConnection?.commitText("\n", 1)
     }
 

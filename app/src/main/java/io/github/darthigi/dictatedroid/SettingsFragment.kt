@@ -655,21 +655,13 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     val second: TrialRun = trialRun(context, secondSample)
                     report.append("\n\n").append(getString(R.string.llm_trial_second_title)).append("\n").append(describe(second, secondSample))
 
-                    // the same work with other settings of threads and cores, the usual one again at the end
-                    // to see whether the device slowed down meanwhile
+                    // the same work with the setting of normal use and with the one up to 0.2.3
                     val threads: Int = LlmBridge.defaultThreads()
                     val fastCores: List<Int> = LlmBridge.fastCores()
-                    val usual: LlmBridge.Tuning = LlmBridge.defaultTuning()
-                    val tunings = mutableListOf(
-                        getString(R.string.llm_trial_tuning_usual, threads) to usual,
-                        getString(R.string.llm_trial_tuning_pooled, threads) to LlmBridge.Tuning(threads, pooled = true, cores = emptyList())
+                    val tunings = listOf(
+                        getString(R.string.llm_trial_tuning_pooled, threads) to LlmBridge.defaultTuning(),
+                        getString(R.string.llm_trial_tuning_former, threads) to LlmBridge.formerTuning()
                     )
-                    if (fastCores.isNotEmpty()) {
-                        val few: Int = minOf(threads, fastCores.size)
-                        tunings += getString(R.string.llm_trial_tuning_bound, few) to LlmBridge.Tuning(few, pooled = true, cores = fastCores)
-                        if (fastCores.size > few) tunings += getString(R.string.llm_trial_tuning_bound, fastCores.size) to LlmBridge.Tuning(fastCores.size, pooled = true, cores = fastCores)
-                    }
-                    tunings += getString(R.string.llm_trial_tuning_usual_again) to usual
                     report.append("\n\n").append(getString(R.string.llm_trial_compare_title)).append("\n")
                     tunings.forEachIndexed { index, (label, tuning) ->
                         CrashLogHelper.recordText("Trial run, interrupted", header + report)
@@ -788,17 +780,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
 
 
     /* A sentence for each reason a writing mode can fall back to the verbatim text */
-    private fun failureText(failure: LlmBridge.Failure): String = getString(
-        when (failure) {
-            LlmBridge.Failure.UNSUPPORTED_CPU -> R.string.llm_failure_unsupported_cpu
-            LlmBridge.Failure.NO_MODEL -> R.string.llm_failure_no_model
-            LlmBridge.Failure.MODEL_UNREADABLE -> R.string.llm_failure_model_unreadable
-            LlmBridge.Failure.NOT_ENOUGH_MEMORY -> R.string.llm_failure_not_enough_memory
-            LlmBridge.Failure.LOAD_FAILED -> R.string.llm_failure_load_failed
-            LlmBridge.Failure.GENERATION_FAILED -> R.string.llm_failure_generation_failed
-            LlmBridge.Failure.NOT_AN_EDIT -> R.string.llm_failure_not_an_edit
-        }
-    )
+    private fun failureText(failure: LlmBridge.Failure): String = LlmBridge.failureText(requireContext(), failure)
 
 
     /* Shows the last recorded error with actions to copy or delete it */

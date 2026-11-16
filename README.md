@@ -6,8 +6,8 @@ vollständig auf dem Gerät mit [whisper.cpp](https://github.com/ggml-org/whispe
 einer Modelldatei, die du selbst auswählst.
 
 **Stand:** früher Entwurf. Das Diktat funktioniert, einschließlich der Textlogik nach dem
-Vorbild von Blitztext. Die Schreibmodi gibt es bisher nur als Probelauf in den Einstellungen,
-siehe [Fahrplan](#fahrplan).
+Vorbild von Blitztext. Die vier Schreibmodi sind als Knöpfe in der Tastatur, siehe
+[Fahrplan](#fahrplan).
 
 ## Die Stimme verlässt nie das Gerät
 
@@ -39,7 +39,7 @@ zusätzlich die fertigen APKs mit `aapt2` (`tools/check-apk-permissions.sh`).
 3. Unter **Einrichtung** die Tastatur aktivieren und die Mikrofonberechtigung erteilen.
 4. In einem Textfeld zu DictateDroid wechseln, Mikrofonknopf halten, sprechen, loslassen.
 
-## Sprachmodell für die Schreibmodi (in Arbeit)
+## Sprachmodell für die Schreibmodi
 
 Die Schreibmodi (sauberer Schrifttext, ruhige Nachricht, Emojis) brauchen ein lokales
 Sprachmodell im GGUF-Format. Empfohlen nach unserem
@@ -48,7 +48,11 @@ Sprachmodell im GGUF-Format. Empfohlen nach unserem
 Gerät laden, unter Einstellungen → Schreibmodi auswählen und den **Probelauf** starten. Die
 App prüft die Datei beim Auswählen anhand ihrer Prüfsumme; ein beschädigter Download schreibt
 sonst Zeichensalat. Der Probelauf misst, wie lange das Gerät für ein erstes und ein zweites
-Diktat braucht. Die Knöpfe in der Tastatur folgen, sobald das Tempo stimmt.
+Diktat braucht.
+
+Ist ein Sprachmodell ausgewählt, zeigt die Tastatur vier Knöpfe: **Wortgenau · Sauber · Ruhig ·
+Emoji**. Der umformulierte Text wird direkt eingefügt; **Wortgenau einsetzen** tauscht ihn
+gegen das Gesagte. Schlägt der Schreibschritt fehl, wird immer der wortgenaue Text eingefügt.
 
 ## Aus dem Quelltext bauen
 
@@ -75,7 +79,7 @@ nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
    Schweizer Schreibweise, Wörterbuch mit festen Ersetzungen, Einpassen am Cursor
 3. ✅ Lokales Sprachmodell (llama.cpp, GGUF per Dateiauswahl), Probelauf in den Einstellungen;
    Modellvergleich auf Deutsch: [docs/modelltest/ergebnis.md](docs/modelltest/ergebnis.md)
-4. Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
+4. ✅ Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
 5. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), Parakeet über sherpa-onnx, verschlüsselter Verlauf, eigene Modi, Audiodateien
 
 ## Herkunft und Lizenz

@@ -41,7 +41,11 @@ object LlmNative {
 
     /* The arm64 library is built for ARMv8.2 with dot-product instructions; x86_64 (emulator) always works.
        Checked before the library is loaded, so an older phone gets a clear "not supported" instead of a crash. */
-    fun isSupportedCpu(): Boolean {
+    fun isSupportedCpu(): Boolean = supportedCpu
+
+    private val supportedCpu: Boolean by lazy { readSupportedCpu() }
+
+    private fun readSupportedCpu(): Boolean {
         val abi: String = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: return false
         if (abi == "x86_64") return true
         if (abi != "arm64-v8a") return false

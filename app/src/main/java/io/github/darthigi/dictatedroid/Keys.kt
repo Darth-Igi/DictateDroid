@@ -35,6 +35,7 @@ object Keys {
 
     const val PREF_LLM_MODEL_URI: String = "prefLlmModelUri"
     const val PREF_LLM_MODEL_DISPLAY_NAME: String = "prefLlmModelDisplayName"
+    const val PREF_WRITING_MODE: String = "prefWritingMode"
     const val PREF_LLM_MODEL_CHECKSUM: String = "prefLlmModelChecksum"
     const val PREF_LLM_MODEL_CHECKSUM_OF: String = "prefLlmModelChecksumOf"
     const val PREF_REMOVE_FILLER_WORDS: String = "prefRemoveFillerWords"

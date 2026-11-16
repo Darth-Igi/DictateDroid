@@ -169,4 +169,14 @@ object PreferencesHelper {
         return sharedPreferences.getString(Keys.PREF_LLM_MODEL_CHECKSUM, null)
     }
 
+    /* Saves the writing mode chosen on the keyboard (WritingMode raw value) */
+    fun saveWritingMode(rawValue: String) {
+        sharedPreferences.edit().putString(Keys.PREF_WRITING_MODE, rawValue).apply()
+    }
+
+    /* Loads the writing mode chosen on the keyboard (WritingMode raw value), word for word by default */
+    fun loadWritingMode(): String {
+        return sharedPreferences.getString(Keys.PREF_WRITING_MODE, null) ?: "verbatim"
+    }
+
 }

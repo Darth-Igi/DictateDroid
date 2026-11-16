@@ -2,13 +2,15 @@
  * llm_host.cpp
  * Runs the app's language-model core on the build machine with a real model.
  *
- *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack|fd-pooled|fd-bound|fd-switch <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
+ *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack|fd-pooled|fd-bound|fd-switch|prepare <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
  *   llm_host <model.gguf> reuse <system.txt> <user.txt> <max_tokens> <temperature> <expected word> <second user.txt> <second expected word>
  *
  * Prints the formatted prompt, its first token ids, the answer and the timings.
  * Exit code 0 when an answer was generated.
  *
  * fd-pooled keeps the worker threads between calls; fd-bound also binds them to the first two CPUs.
+ * prepare lets the model read the instruction first, with no dictation and nothing to write, as the app
+ * does while the user is still speaking; the request that follows must build on it.
  * fd-switch changes these settings back and forth between requests, as the trial run does.
  * reuse asks two requests with the same instruction one after the other, as two dictations in the
  * same writing mode: the second must build on the first (reused tokens) and still answer correctly.
@@ -53,7 +55,7 @@ int main(int argc, char ** argv) {
 
     llm::init(log_to_stderr);
     llm::Session * session = nullptr;
-    if (how.rfind("fd", 0) == 0 || how == "reuse") {
+    if (how.rfind("fd", 0) == 0 || how == "reuse" || how == "prepare") {
         const int fd = open(argv[1], O_RDONLY);
         if (fd < 0) { std::perror("open"); return 1; }
         session = llm::load_fd(fd, 2048, threads, how != "fd-nommap", how != "fd-norepack");
@@ -80,8 +82,17 @@ int main(int argc, char ** argv) {
     std::printf("\n");
 
     std::string answer;
+    if (how == "prepare") {
+        std::string nothing;
+        if (!llm::generate(session, system, "", 0, 0.0f, nothing) || !nothing.empty()) { std::fprintf(stderr, "preparing failed\n"); return 1; }
+        std::printf("--- prepared: read %ld tokens in %ld ms ---\n", llm::stats(session).prompt_tokens, llm::stats(session).prompt_ms);
+    }
     const bool ok = llm::generate(session, system, user, max_tokens, temperature, answer);
     const llm::Stats & stats = llm::stats(session);
+    if (how == "prepare") {
+        std::printf("--- after preparing: reused %ld of %ld prompt tokens ---\n", stats.reused_tokens, stats.prompt_tokens);
+        if (stats.reused_tokens <= 0) { std::fprintf(stderr, "the request did not build on the prepared instruction\n"); return 4; }
+    }
     std::printf("--- answer (%s, %s) ---\n%s\n", ok ? "ok" : "FAILED", stats.ended ? "model ended" : "hit the token limit", answer.c_str());
     std::printf("--- stats ---\nprompt %ld tokens in %ld ms, generated %ld tokens in %ld ms\n",
                 stats.prompt_tokens, stats.prompt_ms, stats.generated_tokens, stats.generation_ms);

@@ -73,7 +73,7 @@ jobs:
           grep -B1 -A12 -E "<(failure|error)" all-results.xml | cut -c1-400 | head -80 || true
           echo "Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped"
           echo "### Android ${{ matrix.api-level }}: $tests tests, $failures failures, $errors errors, $skipped skipped" >> "$GITHUB_STEP_SUMMARY"
-          [ "$tests" -ge 157 ] && [ "$failures" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$skipped" -eq 0 ]
+          [ "$tests" -ge 163 ] && [ "$failures" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$skipped" -eq 0 ]
 
       - uses: actions/upload-artifact@v4
         if: always()
