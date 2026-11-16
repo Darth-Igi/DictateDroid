@@ -155,4 +155,18 @@ object PreferencesHelper {
         return sharedPreferences.getString(Keys.PREF_LLM_MODEL_DISPLAY_NAME, "") ?: ""
     }
 
+    /* Saves the SHA-256 of the language-model file, together with which file (URI and size) it belongs to */
+    fun saveLlmModelChecksum(uri: String, size: Long, checksum: String) {
+        sharedPreferences.edit()
+            .putString(Keys.PREF_LLM_MODEL_CHECKSUM, checksum)
+            .putString(Keys.PREF_LLM_MODEL_CHECKSUM_OF, "$size $uri")
+            .apply()
+    }
+
+    /* Loads the stored SHA-256 if it belongs to this file (same URI, same size), else null */
+    fun loadLlmModelChecksum(uri: String, size: Long): String? {
+        if (sharedPreferences.getString(Keys.PREF_LLM_MODEL_CHECKSUM_OF, null) != "$size $uri") return null
+        return sharedPreferences.getString(Keys.PREF_LLM_MODEL_CHECKSUM, null)
+    }
+
 }

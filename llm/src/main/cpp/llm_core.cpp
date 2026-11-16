@@ -12,8 +12,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <sched.h>
 #include <unistd.h>
 
+#include "ggml-cpu.h"
 #include "llama.h"
 
 namespace llm {
@@ -24,6 +26,12 @@ struct Session {
     const llama_vocab * vocab = nullptr;
     std::atomic<bool> cancelled{false};
     Stats stats;
+    /* the tokens whose state is in the context, so a request that starts the same way (the same
+       instruction, another dictation) only computes what differs */
+    std::vector<llama_token> cached;
+    /* worker threads kept between calls, and the CPUs they and the calling thread are bound to */
+    ggml_threadpool * pool = nullptr;
+    std::vector<int> cpus;
 };
 
 namespace {
@@ -47,6 +55,38 @@ long now_ms() {
 
 bool abort_callback(void * data) {
     return static_cast<Session *>(data)->cancelled.load();
+}
+
+/* Binds the calling thread to the session's CPUs for as long as it lives, then restores what was
+   set before. Threads started meanwhile inherit the binding. */
+class Binding {
+public:
+    explicit Binding(const std::vector<int> & cpus) {
+        if (cpus.empty()) return;
+        if (sched_getaffinity(0, sizeof(previous), &previous) != 0) return;
+        cpu_set_t wanted;
+        CPU_ZERO(&wanted);
+        for (int cpu : cpus) if (cpu >= 0 && cpu < CPU_SETSIZE) CPU_SET(cpu, &wanted);
+        bound = sched_setaffinity(0, sizeof(wanted), &wanted) == 0;
+    }
+    ~Binding() {
+        if (bound) sched_setaffinity(0, sizeof(previous), &previous);
+    }
+    bool bound = false;
+private:
+    cpu_set_t previous;
+};
+
+void drop_pool(Session * session) {
+    if (session->pool == nullptr) return;
+    llama_detach_threadpool(session->context);
+    ggml_threadpool_free(session->pool);
+    session->pool = nullptr;
+}
+
+void forget(Session * session) {
+    session->cached.clear();
+    llama_memory_clear(llama_get_memory(session->context), true);
 }
 
 Session * finish_load(llama_model * model, int context_tokens, int threads) {
@@ -191,15 +231,23 @@ bool generate(Session * session, const std::string & system, const std::string &
             return false;
         }
 
-        // every request starts from an empty context
-        llama_memory_clear(llama_get_memory(session->context), true);
+        // keep what the context already holds of this request; at least the last token is computed anew,
+        // because its result is what the answer starts from
+        int32_t common = 0;
+        const int32_t limit = std::min(count - 1, static_cast<int32_t>(session->cached.size()));
+        while (common < limit && session->cached[static_cast<size_t>(common)] == tokens[static_cast<size_t>(common)]) common++;
+        if (common > 0 && !llama_memory_seq_rm(llama_get_memory(session->context), 0, common, -1)) common = 0;
+        if (common == 0) llama_memory_clear(llama_get_memory(session->context), true);
+        // until this request is through, the context is in no state to build on
+        session->cached.clear();
 
+        const Binding binding(session->cpus);
         const long prompt_start = now_ms();
         const int32_t batch_size = 512;
-        for (int32_t offset = 0; offset < count; offset += batch_size) {
+        for (int32_t offset = common; offset < count; offset += batch_size) {
             const int32_t length = std::min(batch_size, count - offset);
-            if (llama_decode(session->context, llama_batch_get_one(tokens.data() + offset, length)) != 0) return false;
-            if (session->cancelled.load()) return false;
+            if (llama_decode(session->context, llama_batch_get_one(tokens.data() + offset, length)) != 0) { forget(session); return false; }
+            if (session->cancelled.load()) { forget(session); return false; }
         }
         const long generation_start = now_ms();
 
@@ -213,6 +261,7 @@ bool generate(Session * session, const std::string & system, const std::string &
             llama_sampler_chain_add(sampler, llama_sampler_init_dist(42));
         }
 
+        std::vector<llama_token> written;
         int32_t generated = 0;
         bool failed = false;
         bool ended = false;
@@ -225,10 +274,19 @@ bool generate(Session * session, const std::string & system, const std::string &
             if (piece_length > 0) answer.append(piece, static_cast<size_t>(piece_length));
             generated++;
             if (llama_decode(session->context, llama_batch_get_one(&token, 1)) != 0) { failed = true; break; }
+            written.push_back(token);
         }
         llama_sampler_free(sampler);
 
+        if (failed) {
+            forget(session);
+        } else {
+            session->cached = tokens;
+            session->cached.insert(session->cached.end(), written.begin(), written.end());
+        }
+
         session->stats.prompt_tokens = count;
+        session->stats.reused_tokens = common;
         session->stats.generated_tokens = generated;
         session->stats.prompt_ms = generation_start - prompt_start;
         session->stats.generation_ms = now_ms() - generation_start;
@@ -236,11 +294,43 @@ bool generate(Session * session, const std::string & system, const std::string &
         return !failed;
     } catch (const std::exception & exception) {
         report(0, exception.what());
+        forget(session);
         return false;
     } catch (...) {
         report(0, "Generation threw an unknown exception.");
+        forget(session);
         return false;
     }
+}
+
+
+bool configure(Session * session, int threads, bool pooled, const std::vector<int> & cpus) {
+    if (session == nullptr) return false;
+    threads = std::max(1, threads);
+    // more threads than CPUs to run them on would only get in each other's way
+    if (!cpus.empty()) threads = std::min(threads, static_cast<int>(cpus.size()));
+    drop_pool(session);
+    session->cpus.clear();
+    llama_set_n_threads(session->context, threads, threads);
+    if (!pooled && cpus.empty()) return true;
+
+    // the workers are started while this thread is bound, so they inherit the binding; ggml's own
+    // CPU placement is compiled in for glibc only, not for Android
+    const Binding binding(cpus);
+    struct ggml_threadpool_params params = ggml_threadpool_params_default(threads);
+    session->pool = ggml_threadpool_new(&params);
+    if (session->pool == nullptr) {
+        report(1, "Unable to create the thread pool, running without one.");
+        return cpus.empty();
+    }
+    llama_attach_threadpool(session->context, session->pool, nullptr);
+    if (cpus.empty()) return true;
+    if (!binding.bound) {
+        report(1, "The system refused the CPU binding, running unbound.");
+        return false;
+    }
+    session->cpus = cpus;
+    return true;
 }
 
 
@@ -256,6 +346,7 @@ void cancel(Session * session) {
 
 void release(Session * session) {
     if (session == nullptr) return;
+    drop_pool(session);
     llama_free(session->context);
     llama_model_free(session->model);
     delete session;

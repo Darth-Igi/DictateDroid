@@ -19,6 +19,7 @@ import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.llm.LlmStats
+import io.github.darthigi.dictatedroid.text.CoreSelection
 import io.github.darthigi.dictatedroid.text.ModelMemory
 import io.github.darthigi.dictatedroid.text.Rewrite
 import io.github.darthigi.dictatedroid.text.RewriteRequest
@@ -58,6 +59,10 @@ object LlmBridge {
     /* What the device looked like when the model was (to be) loaded — shown in the trial run, so a failure can be understood from afar */
     data class Diagnostics(val modelBytes: Long, val totalBytes: Long, val availableBytes: Long, val lowMemory: Boolean, val cores: Int, val threads: Int)
 
+    /* How the model computes: number of threads, whether the worker threads are kept between tokens, and the
+       cores they are bound to (empty: wherever the system puts them) */
+    data class Tuning(val threads: Int, val pooled: Boolean, val cores: List<Int>)
+
     private val TAG: String = LlmBridge::class.java.simpleName
 
     /* GGUF files start with the ASCII bytes "GGUF" */
@@ -80,15 +85,16 @@ object LlmBridge {
     private var loadedModelUri: String? = null
     private var idleReleaseJob: Job? = null
     private var lastDiagnostics: Diagnostics? = null
+    private var appliedTuning: Tuning? = null
 
 
     /* Rewrites a transcript in the given mode. Never throws and never loses the dictation: on any
        failure the outcome carries the fallback text and the reason. */
-    suspend fun rewrite(context: Context, mode: WritingMode, transcript: String, fallback: String, swissSpelling: Boolean): Outcome {
+    suspend fun rewrite(context: Context, mode: WritingMode, transcript: String, fallback: String, swissSpelling: Boolean, tuning: Tuning = defaultTuning()): Outcome {
         val request: RewriteRequest = Rewrite.request(mode, transcript, swissSpelling = swissSpelling)
             ?: return Outcome(fallback, null, null, 0L)
         return try {
-            withContext(llmDispatcher) { rewriteOnDispatcher(context.applicationContext, request, transcript, fallback, swissSpelling) }
+            withContext(llmDispatcher) { rewriteOnDispatcher(context.applicationContext, request, transcript, fallback, swissSpelling, tuning) }
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -98,12 +104,17 @@ object LlmBridge {
     }
 
 
-    private suspend fun rewriteOnDispatcher(context: Context, request: RewriteRequest, transcript: String, fallback: String, swissSpelling: Boolean): Outcome {
+    private suspend fun rewriteOnDispatcher(context: Context, request: RewriteRequest, transcript: String, fallback: String, swissSpelling: Boolean, tuning: Tuning): Outcome {
         idleReleaseJob?.cancel()
         val loadStart: Long = SystemClock.elapsedRealtime()
         val failure: Failure? = ensureModelLoaded(context)
         val loadMillis: Long = SystemClock.elapsedRealtime() - loadStart
         if (failure != null) return Outcome(fallback, failure, null, loadMillis, lastDiagnostics)
+        if (tuning != appliedTuning) {
+            // a refused binding is no failure: the model then computes unbound
+            if (!LlmNative.configure(handle, tuning.threads, tuning.pooled, tuning.cores)) Log.w(TAG, "The system refused to bind the model to cores ${tuning.cores}.")
+            appliedTuning = tuning
+        }
 
         // an answer is about as long as the dictation; leave room for a longer rewording, never the whole context
         val maxTokens: Int = (transcript.length / 2 + 120).coerceIn(160, 700)
@@ -164,6 +175,7 @@ object LlmBridge {
         // native takes ownership of the descriptor and closes it
         handle = LlmNative.load(fileDescriptor.detachFd(), CONTEXT_TOKENS, threads)
         if (handle == 0L) return Failure.LOAD_FAILED
+        appliedTuning = Tuning(threads, pooled = false, cores = emptyList())
         loadedModelUri = storedUri
         return null
     }
@@ -206,12 +218,15 @@ object LlmBridge {
     }
 
 
-    /* SHA-256 of the selected model file as lowercase hex, or null when it cannot be read — blocking, takes
-       several seconds for a file of a few gigabytes */
+    /* SHA-256 of the selected model file as lowercase hex, or null when it cannot be read. Takes several
+       seconds for a file of a few gigabytes, so the result is kept until another file is selected. */
     suspend fun modelChecksum(context: Context): String? = withContext(Dispatchers.IO) {
+        val storedUri: String = PreferencesHelper.loadLlmModelUri()
+        val size: Long = modelSize(context.applicationContext, Uri.parse(storedUri)) ?: return@withContext null
+        PreferencesHelper.loadLlmModelChecksum(storedUri, size)?.let { return@withContext it }
         try {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
-            context.applicationContext.contentResolver.openInputStream(Uri.parse(PreferencesHelper.loadLlmModelUri()))?.use { stream ->
+            context.applicationContext.contentResolver.openInputStream(Uri.parse(storedUri))?.use { stream ->
                 val buffer = ByteArray(1 shl 20)
                 while (true) {
                     val count: Int = stream.read(buffer)
@@ -219,7 +234,10 @@ object LlmBridge {
                     digest.update(buffer, 0, count)
                 }
             } ?: return@withContext null
-            digest.digest().joinToString("") { "%02x".format(it) }
+            val checksum: String = digest.digest().joinToString("") { "%02x".format(it) }
+            // only if the same file is still selected
+            if (PreferencesHelper.loadLlmModelUri() == storedUri) PreferencesHelper.saveLlmModelChecksum(storedUri, size, checksum)
+            checksum
         } catch (exception: Exception) {
             null
         }
@@ -234,6 +252,25 @@ object LlmBridge {
 
     /* The number of threads a normal run uses on this device */
     fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
+
+
+    /* How a normal run computes. Unbound and without a kept thread pool until measurements on real phones
+       (the trial run compares the alternatives) show what is faster. */
+    fun defaultTuning(): Tuning = Tuning(defaultThreads(), pooled = false, cores = emptyList())
+
+
+    /* The maximum frequency of each core in kHz as the kernel reports it, null where it cannot be read */
+    fun coreFrequencies(): List<Long?> = List(Runtime.getRuntime().availableProcessors()) { index ->
+        try {
+            java.io.File("/sys/devices/system/cpu/cpu$index/cpufreq/cpuinfo_max_freq").readText().trim().toLongOrNull()
+        } catch (exception: Exception) {
+            null
+        }
+    }
+
+
+    /* The fast cores of this device, empty when there is nothing to choose or the frequencies are unreadable */
+    fun fastCores(): List<Int> = CoreSelection.fastCores(coreFrequencies())
 
 
     /* True when the file starts with the GGUF magic — blocking I/O */
@@ -308,6 +345,7 @@ object LlmBridge {
             LlmNative.release(handle)
             handle = 0L
             loadedModelUri = null
+            appliedTuning = null
         }
     }
 

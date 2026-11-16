@@ -71,6 +71,58 @@ class LlmNativeDeviceTest {
     }
 
     @Test
+    fun aSecondRequestBuildsOnTheFirst() {
+        val file = modelFile()
+        assertTrue(LlmNative.ensureLibrary())
+        val handle = load(file)
+        assertNotEquals(0L, handle)
+        try {
+            val instruction = "You tell short stories about animals and children who play in the garden."
+            assertNotNull(LlmNative.generate(handle, instruction, "Once upon a time", 8, 0.0f))
+            assertEquals("the first request has nothing to build on", 0, LlmNative.stats(handle).reusedTokens)
+            // the same instruction, another text: the instruction is not read again
+            val reusing = LlmNative.generate(handle, instruction, "The little dog", 12, 0.0f)
+            val stats = LlmNative.stats(handle)
+            assertTrue("nothing reused: $stats", stats.reusedTokens > 0 && stats.reusedTokens < stats.promptTokens)
+            // and the answer is the one an empty context gives
+            val fresh = load(file)
+            try {
+                assertEquals(LlmNative.generate(fresh, instruction, "The little dog", 12, 0.0f), reusing)
+            } finally {
+                LlmNative.release(fresh)
+            }
+            // a failed request must not leave a state behind that the next one builds on
+            assertEquals(null, LlmNative.generate(handle, instruction, "The little dog", 600, 0.0f))
+            assertNotNull(LlmNative.generate(handle, instruction, "The little dog", 12, 0.0f))
+        } finally {
+            LlmNative.release(handle)
+        }
+    }
+
+    @Test
+    fun threadPoolAndCoreBindingWork() {
+        val file = modelFile()
+        assertTrue(LlmNative.ensureLibrary())
+        val handle = load(file)
+        assertNotEquals(0L, handle)
+        try {
+            val plain = LlmNative.generate(handle, "", "Once upon a time", 12, 0.0f)
+            assertTrue(LlmNative.configure(handle, 2, true, emptyList()))
+            assertEquals(plain, LlmNative.generate(handle, "", "Once upon a time", 12, 0.0f))
+            // binding may be refused by the system (then the model runs unbound), but must never break generation
+            LlmNative.configure(handle, 4, true, listOf(0))
+            assertEquals(plain, LlmNative.generate(handle, "", "Once upon a time", 12, 0.0f))
+            // a core that does not exist
+            LlmNative.configure(handle, 2, true, listOf(4000))
+            assertNotNull(LlmNative.generate(handle, "", "Once upon a time", 12, 0.0f))
+            assertTrue(LlmNative.configure(handle, 2, false, emptyList()))
+            assertEquals(plain, LlmNative.generate(handle, "", "Once upon a time", 12, 0.0f))
+        } finally {
+            LlmNative.release(handle)
+        }
+    }
+
+    @Test
     fun tooLongARequestFailsCleanly() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())

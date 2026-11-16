@@ -5,9 +5,9 @@ sprechen, loslassen – der Text erscheint im aktiven Textfeld. Die Spracherkenn
 vollständig auf dem Gerät mit [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und
 einer Modelldatei, die du selbst auswählst.
 
-**Stand:** früher Entwurf. Diktat (wortgenau) funktioniert wie in der Fork-Basis Voxscribe.
-Die Textlogik und die Schreibmodi nach dem Vorbild von Blitztext sind in Arbeit, siehe
-[Fahrplan](#fahrplan).
+**Stand:** früher Entwurf. Das Diktat funktioniert, einschließlich der Textlogik nach dem
+Vorbild von Blitztext. Die Schreibmodi gibt es bisher nur als Probelauf in den Einstellungen,
+siehe [Fahrplan](#fahrplan).
 
 ## Die Stimme verlässt nie das Gerät
 
@@ -46,7 +46,9 @@ Sprachmodell im GGUF-Format. Empfohlen nach unserem
 [Vergleich auf Deutsch](docs/modelltest/ergebnis.md): **Gemma 3 4B**, Datei
 `gemma-3-4b-it-Q4_K_M.gguf` (2,5 GB, Hugging Face `ggml-org/gemma-3-4b-it-GGUF`). Datei aufs
 Gerät laden, unter Einstellungen → Schreibmodi auswählen und den **Probelauf** starten. Die
-Knöpfe in der Tastatur folgen im nächsten Schritt.
+App prüft die Datei beim Auswählen anhand ihrer Prüfsumme; ein beschädigter Download schreibt
+sonst Zeichensalat. Der Probelauf misst, wie lange das Gerät für ein erstes und ein zweites
+Diktat braucht. Die Knöpfe in der Tastatur folgen, sobald das Tempo stimmt.
 
 ## Aus dem Quelltext bauen
 

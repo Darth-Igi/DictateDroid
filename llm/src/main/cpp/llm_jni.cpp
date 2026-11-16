@@ -91,15 +91,31 @@ Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeFormatPrompt(JNIEnv * e
 }
 
 
-/* Statistics of the last generation: prompt tokens, generated tokens, prompt ms, generation ms, ended (1/0) */
+/* Sets thread count, thread pool and CPU binding (see llm_core.h). False when the binding was refused. */
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeConfigure(JNIEnv * env, jobject /*thiz*/, jlong handle, jint threads, jboolean pooled, jintArray cpu_array) {
+    auto * session = reinterpret_cast<llm::Session *>(handle);
+    if (session == nullptr) return JNI_FALSE;
+    std::vector<int> cpus;
+    if (cpu_array != nullptr) {
+        const jsize length = env->GetArrayLength(cpu_array);
+        std::vector<jint> values(static_cast<size_t>(length));
+        if (length > 0) env->GetIntArrayRegion(cpu_array, 0, length, values.data());
+        cpus.assign(values.begin(), values.end());
+    }
+    return llm::configure(session, threads, pooled == JNI_TRUE, cpus) ? JNI_TRUE : JNI_FALSE;
+}
+
+
+/* Statistics of the last generation: prompt tokens, generated tokens, prompt ms, generation ms, ended (1/0), reused prompt tokens */
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeStats(JNIEnv * env, jobject /*thiz*/, jlong handle) {
     auto * session = reinterpret_cast<llm::Session *>(handle);
-    jlongArray result = env->NewLongArray(5);
+    jlongArray result = env->NewLongArray(6);
     if (session != nullptr && result != nullptr) {
         const llm::Stats & stats = llm::stats(session);
-        const jlong values[5] = {stats.prompt_tokens, stats.generated_tokens, stats.prompt_ms, stats.generation_ms, stats.ended ? 1 : 0};
-        env->SetLongArrayRegion(result, 0, 5, values);
+        const jlong values[6] = {stats.prompt_tokens, stats.generated_tokens, stats.prompt_ms, stats.generation_ms, stats.ended ? 1 : 0, stats.reused_tokens};
+        env->SetLongArrayRegion(result, 0, 6, values);
     }
     return result;
 }

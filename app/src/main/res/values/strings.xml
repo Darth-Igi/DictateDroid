@@ -92,7 +92,25 @@
     <string name="llm_trial_device">Model file: %1$s GB · Device memory: %2$s GB, reported available: %3$s GB · Cores: %4$d, used: %5$d</string>
     <string name="llm_trial_input">Sample sentence (built in):\n%1$s</string>
     <string name="llm_trial_output">Rewritten by the model:\n%1$s</string>
-    <string name="llm_trial_numbers">Loading: %1$s s · Reading: %2$s s · Writing: %3$s tokens/s (%4$d tokens) · Total: %5$s s</string>
+    <string name="llm_trial_numbers">Loading: %1$s s · Reading: %2$s s (%3$d tokens, %4$d reused) · Writing: %5$s tokens/s (%6$d tokens) · Total: %7$s s</string>
+    <string name="pref_llm_model_file_summary_checking">%1$s\nChecking the file…</string>
+    <string name="pref_llm_model_file_summary_known">%1$s\nChecked: matches %2$s.</string>
+    <string name="pref_llm_model_file_summary_unknown">%1$s\nNot a file this app knows: another model, or a damaged download. The trial run shows whether it computes correctly.</string>
+    <string name="llm_trial_first_title">First dictation (model freshly loaded)</string>
+    <string name="llm_trial_second_title">Second dictation (model still loaded)</string>
+    <string name="llm_trial_step_second">Second dictation…</string>
+    <string name="llm_trial_step_compare">Comparing speeds, %1$d of %2$d…</string>
+    <string name="llm_trial_compare_title">Speed comparison (model loaded, the two sample sentences in turn):</string>
+    <string name="llm_trial_compare_line">%1$s: reading %2$s tokens/s · writing %3$s tokens/s · total %4$s s</string>
+    <string name="llm_trial_compare_failed">%1$s: failed</string>
+    <string name="llm_trial_tuning_usual">As now (%1$d threads, started anew each time)</string>
+    <string name="llm_trial_tuning_usual_again">As now, once more at the end</string>
+    <string name="llm_trial_tuning_pooled">%1$d threads, kept running</string>
+    <string name="llm_trial_tuning_bound">%1$d threads, bound to the fast cores</string>
+    <string name="llm_trial_cores">Cores (maximum MHz): %1$s · fast cores: %2$s</string>
+    <string name="llm_trial_cores_no_choice">no choice possible</string>
+    <string name="llm_trial_thermal">Thermal status (0 = normal, 3 and above = throttled): %1$d before, %2$d after</string>
+    <string name="llm_trial_sample_2" translatable="false">Äh, kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag, das wäre super.</string>
     <string name="llm_trial_step_checksum">Checking the model file…</string>
     <string name="llm_trial_step_control">Loading the model and asking a control question…</string>
     <string name="llm_trial_step_variants">The control question failed. Trying other ways of loading…</string>

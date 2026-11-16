@@ -56,13 +56,23 @@ jobs:
 
       # The control question of the app's trial run, with greedy decoding: the answer must name
       # the city. Asked three times: as the app loads the model, with the file read into memory,
-      # and with the weights left in their file layout.
+      # and with the weights left in their file layout; then with the worker threads kept between
+      # calls and with them bound to two CPUs.
       - name: Ask the control question
         run: |
           printf '' > empty.txt
           printf 'Schreibe einen kurzen Satz über Berlin.' > question.txt
-          for how in fd fd-nommap fd-norepack; do
+          for how in fd fd-nommap fd-norepack fd-pooled fd-bound; do
             echo "::group::$how"
             build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf "$how" empty.txt question.txt 40 0 Berlin
             echo "::endgroup::"
           done
+
+      # Two dictations in the same writing mode: the second request must build on the first (the
+      # instruction is not read again) and still answer correctly.
+      - name: Ask two requests with the same instruction
+        run: |
+          printf 'Du beantwortest jede Frage in einem kurzen deutschen Satz. Nenne dabei immer die Stadt, nach der gefragt wird, beim Namen. Schreibe nichts anderes als diesen einen Satz.' > instruction.txt
+          printf 'Schreibe einen kurzen Satz über Berlin.' > first.txt
+          printf 'Schreibe einen kurzen Satz über Hamburg.' > second.txt
+          build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf reuse instruction.txt first.txt 40 0 Berlin second.txt Hamburg

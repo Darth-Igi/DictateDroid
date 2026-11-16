@@ -19,9 +19,13 @@ data class LlmStats(
     val promptMillis: Long,
     val generationMillis: Long,
     /* true when the model ended its answer itself; false when it ran into the token limit */
-    val ended: Boolean = true
+    val ended: Boolean = true,
+    /* how many of the prompt tokens were still in the context from the request before and not read again */
+    val reusedTokens: Int = 0
 ) {
     val tokensPerSecond: Double get() = if (generationMillis > 0) generatedTokens * 1000.0 / generationMillis else 0.0
+    val readTokens: Int get() = promptTokens - reusedTokens
+    val readTokensPerSecond: Double get() = if (promptMillis > 0) readTokens * 1000.0 / promptMillis else 0.0
 }
 
 
@@ -86,8 +90,15 @@ object LlmNative {
     /* Timings of the last generation on this handle */
     fun stats(handle: Long): LlmStats {
         val values: LongArray = nativeStats(handle) ?: return LlmStats(0, 0, 0, 0, false)
-        return LlmStats(values[0].toInt(), values[1].toInt(), values[2], values[3], values[4] == 1L)
+        return LlmStats(values[0].toInt(), values[1].toInt(), values[2], values[3], values[4] == 1L, values[5].toInt())
     }
+
+
+    /* Sets how the model computes from now on: the number of threads, whether the worker threads are kept
+       between calls (pooled), and the CPU numbers they are bound to (empty: wherever the system puts them;
+       binding implies pooled, and never more threads than CPUs). False when the system refused the binding. */
+    fun configure(handle: Long, threads: Int, pooled: Boolean, cpus: List<Int>): Boolean =
+        nativeConfigure(handle, threads, pooled, cpus.toIntArray())
 
 
     /* Asks a running generation to stop — callable from any thread */
@@ -103,6 +114,7 @@ object LlmNative {
     private external fun nativePromptTokens(handle: Long, system: ByteArray, user: ByteArray): IntArray?
     private external fun nativeGenerate(handle: Long, system: ByteArray, user: ByteArray, maxTokens: Int, temperature: Float): ByteArray?
     private external fun nativeStats(handle: Long): LongArray?
+    private external fun nativeConfigure(handle: Long, threads: Int, pooled: Boolean, cpus: IntArray): Boolean
     private external fun nativeCancel(handle: Long)
     private external fun nativeRelease(handle: Long)
 }

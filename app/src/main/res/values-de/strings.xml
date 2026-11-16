@@ -75,7 +75,24 @@
     <string name="llm_trial_device">Modelldatei: %1$s GB · Gerätespeicher: %2$s GB, als verfügbar gemeldet: %3$s GB · Kerne: %4$d, genutzt: %5$d</string>
     <string name="llm_trial_input">Beispielsatz (fest eingebaut):\n%1$s</string>
     <string name="llm_trial_output">Vom Modell umformuliert:\n%1$s</string>
-    <string name="llm_trial_numbers">Laden: %1$s s · Lesen: %2$s s · Schreiben: %3$s Tokens/s (%4$d Tokens) · Gesamt: %5$s s</string>
+    <string name="llm_trial_numbers">Laden: %1$s s · Lesen: %2$s s (%3$d Tokens, %4$d wiederverwendet) · Schreiben: %5$s Tokens/s (%6$d Tokens) · Gesamt: %7$s s</string>
+    <string name="pref_llm_model_file_summary_checking">%1$s\nDatei wird geprüft …</string>
+    <string name="pref_llm_model_file_summary_known">%1$s\nGeprüft: stimmt mit %2$s überein.</string>
+    <string name="pref_llm_model_file_summary_unknown">%1$s\nDer App nicht bekannt: ein anderes Modell oder ein beschädigter Download. Der Probelauf zeigt, ob es richtig rechnet.</string>
+    <string name="llm_trial_first_title">Erstes Diktat (Modell frisch geladen)</string>
+    <string name="llm_trial_second_title">Zweites Diktat (Modell noch geladen)</string>
+    <string name="llm_trial_step_second">Zweites Diktat …</string>
+    <string name="llm_trial_step_compare">Tempovergleich, %1$d von %2$d …</string>
+    <string name="llm_trial_compare_title">Tempovergleich (Modell geladen, beide Beispielsätze im Wechsel):</string>
+    <string name="llm_trial_compare_line">%1$s: Lesen %2$s Tokens/s · Schreiben %3$s Tokens/s · Gesamt %4$s s</string>
+    <string name="llm_trial_compare_failed">%1$s: fehlgeschlagen</string>
+    <string name="llm_trial_tuning_usual">Wie bisher (%1$d Threads, jedes Mal neu gestartet)</string>
+    <string name="llm_trial_tuning_usual_again">Wie bisher, zum Schluss noch einmal</string>
+    <string name="llm_trial_tuning_pooled">%1$d Threads, dauerhaft laufend</string>
+    <string name="llm_trial_tuning_bound">%1$d Threads, an die schnellen Kerne gebunden</string>
+    <string name="llm_trial_cores">Kerne (Höchstfrequenz in MHz): %1$s · schnelle Kerne: %2$s</string>
+    <string name="llm_trial_cores_no_choice">keine Auswahl möglich</string>
+    <string name="llm_trial_thermal">Wärmestatus (0 = normal, ab 3 gedrosselt): vorher %1$d, nachher %2$d</string>
     <string name="llm_trial_step_checksum">Modelldatei wird geprüft …</string>
     <string name="llm_trial_step_control">Modell wird geladen und beantwortet eine Kontrollfrage …</string>
     <string name="llm_trial_step_variants">Die Kontrollfrage ging schief. Andere Ladewege werden probiert …</string>

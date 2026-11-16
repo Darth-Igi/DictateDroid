@@ -24,6 +24,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -82,6 +83,9 @@ class SettingsFragment: PreferenceFragmentCompat () {
     private lateinit var llmTrialPreference: Preference
 
     /* Launches the Storage Access Framework picker for the language model (GGUF) of the writing modes */
+    /* SHA-256 of the selected language-model file once it has been computed */
+    private var llmModelChecksum: String? = null
+
     private val llmModelPickerLauncher: ActivityResultLauncher<Array<String>> =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) onLlmModelPicked(uri)
@@ -365,6 +369,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         writingCategory.addPreference(llmTrialPreference)
         updateLlmModelSummary()
+        checkLlmModelFile()
 
         // category: setup — enable DictateDroid and switch to it
         val setupCategory = PreferenceCategory(context).apply {
@@ -539,6 +544,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     }
                     runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     PreferencesHelper.saveLlmModel(uri.toString(), queryDisplayName(uri) ?: uri.lastPathSegment.orEmpty())
+                    checkLlmModelFile()
                 } else {
                     Toast.makeText(context, R.string.toast_llm_model_invalid, Toast.LENGTH_SHORT).show()
                 }
@@ -548,11 +554,39 @@ class SettingsFragment: PreferenceFragmentCompat () {
     }
 
 
-    /* Reflects the stored language-model name; the trial run needs a model */
-    private fun updateLlmModelSummary() {
+    /* Reflects the stored language-model name and, once known, whether the file is one the app knows; the
+       trial run needs a model */
+    private fun updateLlmModelSummary(checking: Boolean = false) {
         val displayName: String = PreferencesHelper.loadLlmModelDisplayName()
-        llmModelFilePreference.summary = displayName.ifEmpty { getString(R.string.pref_llm_model_file_summary_none) }
         llmTrialPreference.isEnabled = displayName.isNotEmpty()
+        if (displayName.isEmpty()) {
+            llmModelFilePreference.summary = getString(R.string.pref_llm_model_file_summary_none)
+            return
+        }
+        val checksum: String? = llmModelChecksum
+        llmModelFilePreference.summary = when {
+            checking -> getString(R.string.pref_llm_model_file_summary_checking, displayName)
+            checksum == null -> displayName
+            else -> LlmBridge.KNOWN_MODEL_CHECKSUMS[checksum]?.let { getString(R.string.pref_llm_model_file_summary_known, displayName, it) }
+                ?: getString(R.string.pref_llm_model_file_summary_unknown, displayName)
+        }
+    }
+
+
+    /* Computes the checksum of the selected language-model file in the background (several seconds, once per
+       file) and shows whether it is a file the app knows — a damaged download shows right here, not as
+       nonsense later */
+    private fun checkLlmModelFile() {
+        if (PreferencesHelper.loadLlmModelUri().isEmpty()) return
+        val context = requireContext().applicationContext
+        llmModelChecksum = null
+        updateLlmModelSummary(checking = true)
+        lifecycleScope.launch {
+            val checksum: String? = LlmBridge.modelChecksum(context)
+            if (!isAdded) return@launch
+            llmModelChecksum = checksum
+            updateLlmModelSummary()
+        }
     }
 
 
@@ -601,32 +635,73 @@ class SettingsFragment: PreferenceFragmentCompat () {
             }
             report.append(describe(steps))
 
-            // 3. the sample sentence, only with a model that passed
+            // 3. two dictations and a comparison of speeds, only with a model that passed
             if (steps.first().passed) {
+                val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                val thermalBefore: Int = powerManager.currentThermalStatus
+                var diagnostics: LlmBridge.Diagnostics? = null
+
+                // the first dictation after a pause: the model is loaded and the whole instruction is read
                 progress.setMessage(getString(R.string.llm_trial_running))
-                val start: Long = SystemClock.elapsedRealtime()
-                val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, sample, fallback = sample, swissSpelling = false)
-                val totalSeconds: Double = (SystemClock.elapsedRealtime() - start) / 1000.0
-                val stats = outcome.stats
-                report.append("\n")
-                if (outcome.failure != null) {
-                    // a failed run shows the reason only: no result that looks like an answer, no rows of zeros
-                    report.append(getString(R.string.llm_trial_failed, failureText(outcome.failure)))
-                } else {
-                    report.append(getString(R.string.llm_trial_input, sample)).append("\n\n")
-                    report.append(getString(R.string.llm_trial_output, outcome.text)).append("\n\n")
-                    report.append(getString(
-                        R.string.llm_trial_numbers,
-                        String.format(Locale.getDefault(), "%.1f", outcome.loadMillis / 1000.0),
-                        String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
-                        String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
-                        stats?.generatedTokens ?: 0,
-                        String.format(Locale.getDefault(), "%.1f", totalSeconds)
+                val first: TrialRun = trialRun(context, sample)
+                diagnostics = first.outcome.diagnostics
+                report.append("\n").append(getString(R.string.llm_trial_first_title)).append("\n").append(describe(first, sample))
+
+                if (first.outcome.failure == null) {
+                    // the second one: the model is still there and so is the instruction
+                    CrashLogHelper.recordText("Trial run, interrupted", header + report)
+                    progress.setMessage(getString(R.string.llm_trial_step_second))
+                    val secondSample: String = getString(R.string.llm_trial_sample_2)
+                    val second: TrialRun = trialRun(context, secondSample)
+                    report.append("\n\n").append(getString(R.string.llm_trial_second_title)).append("\n").append(describe(second, secondSample))
+
+                    // the same work with other settings of threads and cores, the usual one again at the end
+                    // to see whether the device slowed down meanwhile
+                    val threads: Int = LlmBridge.defaultThreads()
+                    val fastCores: List<Int> = LlmBridge.fastCores()
+                    val usual: LlmBridge.Tuning = LlmBridge.defaultTuning()
+                    val tunings = mutableListOf(
+                        getString(R.string.llm_trial_tuning_usual, threads) to usual,
+                        getString(R.string.llm_trial_tuning_pooled, threads) to LlmBridge.Tuning(threads, pooled = true, cores = emptyList())
+                    )
+                    if (fastCores.isNotEmpty()) {
+                        val few: Int = minOf(threads, fastCores.size)
+                        tunings += getString(R.string.llm_trial_tuning_bound, few) to LlmBridge.Tuning(few, pooled = true, cores = fastCores)
+                        if (fastCores.size > few) tunings += getString(R.string.llm_trial_tuning_bound, fastCores.size) to LlmBridge.Tuning(fastCores.size, pooled = true, cores = fastCores)
+                    }
+                    tunings += getString(R.string.llm_trial_tuning_usual_again) to usual
+                    report.append("\n\n").append(getString(R.string.llm_trial_compare_title)).append("\n")
+                    tunings.forEachIndexed { index, (label, tuning) ->
+                        CrashLogHelper.recordText("Trial run, interrupted", header + report)
+                        progress.setMessage(getString(R.string.llm_trial_step_compare, index + 1, tunings.size))
+                        // alternating sentences, so each run reads a dictation anew and writes an answer
+                        val run: TrialRun = trialRun(context, if (index % 2 == 0) sample else secondSample, tuning)
+                        val stats = run.outcome.stats
+                        report.append(
+                            if (stats == null || stats.generatedTokens == 0) getString(R.string.llm_trial_compare_failed, label)
+                            else getString(
+                                R.string.llm_trial_compare_line,
+                                label,
+                                String.format(Locale.getDefault(), "%.0f", stats.readTokensPerSecond),
+                                String.format(Locale.getDefault(), "%.1f", stats.tokensPerSecond),
+                                String.format(Locale.getDefault(), "%.1f", run.totalMillis / 1000.0)
+                            )
+                        ).append("\n")
+                    }
+                    // the interim record has served its purpose
+                    if (CrashLogHelper.read()?.contains("Trial run, interrupted") == true) CrashLogHelper.clear()
+
+                    val frequencies: String = LlmBridge.coreFrequencies().joinToString(" ") { frequency -> frequency?.let { (it / 1000).toString() } ?: "?" }
+                    report.append("\n").append(getString(
+                        R.string.llm_trial_cores,
+                        frequencies,
+                        if (fastCores.isEmpty()) getString(R.string.llm_trial_cores_no_choice) else fastCores.joinToString(" ")
                     ))
+                    report.append("\n").append(getString(R.string.llm_trial_thermal, thermalBefore, powerManager.currentThermalStatus))
                 }
-                outcome.diagnostics?.let { device ->
+                diagnostics?.let { device ->
                     val gigabyte = 1024.0 * 1024.0 * 1024.0
-                    report.append("\n\n").append(getString(
+                    report.append("\n").append(getString(
                         R.string.llm_trial_device,
                         String.format(Locale.getDefault(), "%.1f", device.modelBytes / gigabyte),
                         String.format(Locale.getDefault(), "%.1f", device.totalBytes / gigabyte),
@@ -651,6 +726,37 @@ class SettingsFragment: PreferenceFragmentCompat () {
                 .setNegativeButton(R.string.dialog_button_close, null)
                 .show()
         }
+    }
+
+
+    /* One rewrite of the trial run with the time it took as a whole */
+    private data class TrialRun(val outcome: LlmBridge.Outcome, val totalMillis: Long)
+
+    private suspend fun trialRun(context: Context, sentence: String, tuning: LlmBridge.Tuning = LlmBridge.defaultTuning()): TrialRun {
+        val start: Long = SystemClock.elapsedRealtime()
+        val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, sentence, fallback = sentence, swissSpelling = false, tuning = tuning)
+        return TrialRun(outcome, SystemClock.elapsedRealtime() - start)
+    }
+
+
+    /* A dictation of the trial run as text: sentence, result and timings — or only the reason it failed, so
+       nothing that looks like an answer and no rows of zeros */
+    private fun describe(run: TrialRun, sentence: String): String {
+        val failure: LlmBridge.Failure? = run.outcome.failure
+        if (failure != null) return getString(R.string.llm_trial_failed, failureText(failure))
+        val stats = run.outcome.stats
+        return getString(R.string.llm_trial_input, sentence) + "\n" +
+            getString(R.string.llm_trial_output, run.outcome.text) + "\n" +
+            getString(
+                R.string.llm_trial_numbers,
+                String.format(Locale.getDefault(), "%.1f", run.outcome.loadMillis / 1000.0),
+                String.format(Locale.getDefault(), "%.1f", (stats?.promptMillis ?: 0L) / 1000.0),
+                stats?.readTokens ?: 0,
+                stats?.reusedTokens ?: 0,
+                String.format(Locale.getDefault(), "%.1f", stats?.tokensPerSecond ?: 0.0),
+                stats?.generatedTokens ?: 0,
+                String.format(Locale.getDefault(), "%.1f", run.totalMillis / 1000.0)
+            )
     }
 
 

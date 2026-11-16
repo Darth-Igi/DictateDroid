@@ -19,7 +19,9 @@ namespace llm {
 typedef void (*LogFunction)(int level, const char * text);
 
 struct Stats {
+    /* all tokens of the request; reused_tokens of them were still in the context from the request before */
     long prompt_tokens = 0;
+    long reused_tokens = 0;
     long generated_tokens = 0;
     long prompt_ms = 0;
     long generation_ms = 0;
@@ -49,6 +51,13 @@ bool tokenize(const Session * session, const std::string & prompt, std::vector<i
 bool generate(Session * session, const std::string & system, const std::string & user, int max_tokens, float temperature, std::string & answer);
 
 const Stats & stats(const Session * session);
+
+/* Sets how the session computes from now on:
+   threads  – number of threads;
+   pooled   – keep the worker threads between calls instead of starting them for every token;
+   cpus     – bind the threads to these CPU numbers (implies pooled); empty = wherever the system puts them.
+   Returns false when the binding was asked for but refused by the system (the session then runs unbound). */
+bool configure(Session * session, int threads, bool pooled, const std::vector<int> & cpus);
 
 /* Asks a running generation to stop. Safe to call from any thread. */
 void cancel(Session * session);

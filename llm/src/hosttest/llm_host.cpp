@@ -2,10 +2,15 @@
  * llm_host.cpp
  * Runs the app's language-model core on the build machine with a real model.
  *
- *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
+ *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack|fd-pooled|fd-bound <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
+ *   llm_host <model.gguf> reuse <system.txt> <user.txt> <max_tokens> <temperature> <expected word> <second user.txt> <second expected word>
  *
  * Prints the formatted prompt, its first token ids, the answer and the timings.
  * Exit code 0 when an answer was generated.
+ *
+ * fd-pooled keeps the worker threads between calls; fd-bound also binds them to the first two CPUs.
+ * reuse asks two requests with the same instruction one after the other, as two dictations in the
+ * same writing mode: the second must build on the first (reused tokens) and still answer correctly.
  */
 
 #include <cstdio>
@@ -46,7 +51,7 @@ int main(int argc, char ** argv) {
 
     llm::init(log_to_stderr);
     llm::Session * session = nullptr;
-    if (how.rfind("fd", 0) == 0) {
+    if (how.rfind("fd", 0) == 0 || how == "reuse") {
         const int fd = open(argv[1], O_RDONLY);
         if (fd < 0) { std::perror("open"); return 1; }
         session = llm::load_fd(fd, 2048, threads, how != "fd-nommap", how != "fd-norepack");
@@ -54,6 +59,12 @@ int main(int argc, char ** argv) {
         session = llm::load_path(argv[1], 2048, threads);
     }
     if (session == nullptr) { std::fprintf(stderr, "model did not load\n"); return 1; }
+    if (how == "fd-pooled" && !llm::configure(session, threads, true, {})) { std::fprintf(stderr, "thread pool failed\n"); return 1; }
+    if (how == "fd-bound") {
+        // a refused binding is no failure of the test (containers may forbid it), a crash would be
+        const bool bound = llm::configure(session, threads, true, {0, 1});
+        std::printf("--- binding to CPUs 0 and 1: %s ---\n", bound ? "bound" : "refused, running unbound");
+    }
 
     std::string prompt;
     std::vector<int> tokens;
@@ -72,12 +83,49 @@ int main(int argc, char ** argv) {
     std::printf("--- answer (%s, %s) ---\n%s\n", ok ? "ok" : "FAILED", stats.ended ? "model ended" : "hit the token limit", answer.c_str());
     std::printf("--- stats ---\nprompt %ld tokens in %ld ms, generated %ld tokens in %ld ms\n",
                 stats.prompt_tokens, stats.prompt_ms, stats.generated_tokens, stats.generation_ms);
-    llm::release(session);
-    if (!ok) return 1;
+    if (!ok) { llm::release(session); return 1; }
     // with an expected word the answer itself is checked, not just that there is one
     if (argc > 7 && answer.find(argv[7]) == std::string::npos) {
         std::fprintf(stderr, "the answer does not contain '%s'\n", argv[7]);
+        llm::release(session);
         return 3;
     }
+
+    if (how == "reuse") {
+        if (argc < 10) { std::fprintf(stderr, "reuse needs a second user text and its expected word\n"); return 2; }
+        const std::string second_user = read_file(argv[8]);
+        std::string second;
+        const bool second_ok = llm::generate(session, system, second_user, max_tokens, temperature, second);
+        const llm::Stats second_stats = llm::stats(session);
+        std::printf("--- second answer (%s, reused %ld of %ld prompt tokens, read in %ld ms) ---\n%s\n",
+                    second_ok ? "ok" : "FAILED", second_stats.reused_tokens, second_stats.prompt_tokens, second_stats.prompt_ms, second.c_str());
+        // the same request once more: everything but the last token is still there
+        std::string third;
+        const bool third_ok = llm::generate(session, system, second_user, max_tokens, temperature, third);
+        const llm::Stats third_stats = llm::stats(session);
+        std::printf("--- repeated (%s, reused %ld of %ld prompt tokens) ---\n%s\n",
+                    third_ok ? "ok" : "FAILED", third_stats.reused_tokens, third_stats.prompt_tokens, third.c_str());
+        llm::release(session);
+
+        // and from an empty context, to compare
+        const int fresh_fd = open(argv[1], O_RDONLY);
+        llm::Session * fresh_session = fresh_fd < 0 ? nullptr : llm::load_fd(fresh_fd, 2048, threads);
+        std::string fresh;
+        const bool fresh_ok = fresh_session != nullptr && llm::generate(fresh_session, system, second_user, max_tokens, temperature, fresh);
+        std::printf("--- second request from an empty context (%s) ---\n%s\n", fresh_ok ? "ok" : "FAILED", fresh.c_str());
+        llm::release(fresh_session);
+
+        if (!second_ok || !third_ok || !fresh_ok) return 1;
+        if (second_stats.reused_tokens <= 0) { std::fprintf(stderr, "the second request reused nothing\n"); return 4; }
+        if (third_stats.reused_tokens != third_stats.prompt_tokens - 1) { std::fprintf(stderr, "the repeated request did not reuse its whole prompt\n"); return 4; }
+        for (const std::string * text : {&second, &third, &fresh}) {
+            if (text->find(argv[9]) == std::string::npos) { std::fprintf(stderr, "an answer does not contain '%s'\n", argv[9]); return 3; }
+        }
+        // rounding may differ between one long pass and two shorter ones, so this is reported, not required
+        std::printf("--- reused and fresh answers are %s ---\n", second == fresh ? "identical" : "DIFFERENT (both contain the expected word)");
+        return 0;
+    }
+
+    llm::release(session);
     return 0;
 }
