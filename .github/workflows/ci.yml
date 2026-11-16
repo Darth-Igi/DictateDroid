@@ -1,8 +1,18 @@
 name: CI
 
+# Every push: build, unit tests, manifest policy, APK checks and the model tests.
+# The emulator tests take the most runner time, so they only run when this workflow is
+# started by hand with the switch on (Actions → CI → Run workflow) — and before every
+# release, where the release workflow runs them itself.
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      emulator-tests:
+        description: "Also run the emulator tests (Android 10 and 15)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -50,6 +60,7 @@ jobs:
           if-no-files-found: error
 
   device-tests:
+    if: github.event_name == 'workflow_dispatch' && inputs.emulator-tests
     uses: ./.github/workflows/device-tests.yml
 
   model-tests:
