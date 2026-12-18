@@ -1,0 +1,95 @@
+name: Speech recognition measurement
+
+# Started by hand only. Compares, on a real ARM CPU, how fast and how well the speech
+# recognition variants DictateDroid could ship transcribe German speech:
+#   - Whisper small q5_1 built for the ARMv8.0 base instruction set (as up to 0.3.0),
+#     with dot product + fp16 (ARMv8.2), with Int8 matrix instructions (i8mm), and the
+#     build that carries all CPU variants and picks one at run time;
+#   - Parakeet TDT 0.6B v3 (q8_0 and q4_k), base set and fast set.
+# Audio: whisper.cpp's samples/jfk.wav and eight sentences of the German test part of
+# Multilingual LibriSpeech (facebook/multilingual_librispeech, CC BY 4.0), downloaded by the
+# runner, never committed. Results: docs/spracherkennung/messung.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: CPU
+        run: |
+          lscpu
+          grep -m1 Features /proc/cpuinfo
+
+      - name: Fetch models and audio
+        run: |
+          set -euo pipefail
+          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          mkdir -p models audio/raw audio/de
+          HF=https://huggingface.co
+          curl -fsSL --retry 3 -o models/whisper-small-q5_1.bin $HF/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin
+          curl -fsSL --retry 3 -o models/parakeet-q8_0.bin $HF/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
+          curl -fsSL --retry 3 -o models/parakeet-q4_k.bin $HF/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q4_k.bin
+          sha256sum models/*
+          MLS=$HF/datasets/facebook/multilingual_librispeech/resolve/main/data/mls_german/test
+          curl -fsSL --retry 3 -o audio/transcripts.txt $MLS/transcripts.txt
+          for t in 144_698_000 6067_5154_000 1844_1599_000 4739_2620_000; do
+            mkdir -p audio/raw/$t
+            curl -fsSL --retry 3 $MLS/audio/$t.tar.gz | tar xz -C audio/raw/$t
+            for f in $(ls audio/raw/$t/*.flac | sort | head -2); do
+              id=$(basename $f .flac)
+              ffmpeg -loglevel error -y -i $f -ar 16000 -ac 1 -c:a pcm_s16le audio/de/$id.wav
+              grep "^$id	" audio/transcripts.txt >> audio/de/refs.tsv
+            done
+          done
+          cat audio/de/refs.tsv
+
+      - name: Build the variants
+        run: |
+          set -euo pipefail
+          build() {
+            cmake -S external/whisper.cpp -B build/$1 -DCMAKE_BUILD_TYPE=Release \
+              -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DGGML_NATIVE=OFF "${@:2}" > /dev/null
+            cmake --build build/$1 -j "$(nproc)" --target whisper-cli parakeet-cli > /dev/null
+            echo "built $1"
+          }
+          build v80  -DGGML_CPU_ARM_ARCH=armv8-a
+          build v82  -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+          build i8mm -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16+i8mm
+          build dl   -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON
+          ls build/dl/bin
+
+      - name: Measure
+        run: |
+          set -euo pipefail
+          W=$(ls audio/de/*.wav)
+          M="python3 tools/asr-measure.py --refs audio/de/refs.tsv --threads 4"
+          {
+            echo "| Variante | Sätze | Audio | Laden | Erkennung pro Satz | Echtzeitfaktor | Wortfehler |"
+            echo "|---|---|---|---|---|---|---|"
+            for b in v80 v82 i8mm dl; do
+              $M --bin build/$b/bin --label "Whisper small q5_1, $b" --whisper models/whisper-small-q5_1.bin $W
+            done
+            for b in v80 i8mm dl; do
+              for q in q8_0 q4_k; do
+                $M --bin build/$b/bin --label "Parakeet $q, $b" --parakeet models/parakeet-$q.bin $W
+              done
+            done
+            $M --bin build/v80/bin --label "Whisper small q5_1, v80, jfk (en)" --language en --whisper models/whisper-small-q5_1.bin external/whisper.cpp/samples/jfk.wav
+            $M --bin build/dl/bin --label "Whisper small q5_1, dl, jfk (en)" --language en --whisper models/whisper-small-q5_1.bin external/whisper.cpp/samples/jfk.wav
+            $M --bin build/dl/bin --label "Parakeet q8_0, dl, jfk (en)" --parakeet models/parakeet-q8_0.bin external/whisper.cpp/samples/jfk.wav
+          } > table.md 2> details.txt
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+          cat table.md
+          cat details.txt
+
+      - name: Which CPU variant the run-time build chose
+        run: build/dl/bin/whisper-cli -m models/whisper-small-q5_1.bin -f external/whisper.cpp/samples/jfk.wav -l en -t 4 2>&1 | grep -iE "load_backend|system_info|CPU" | head -20
