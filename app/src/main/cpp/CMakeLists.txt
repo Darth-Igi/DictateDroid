@@ -1,6 +1,6 @@
 # Native build entry for DictateDroid.
 #
-# Builds the vendored whisper.cpp as shared libraries (libwhisper.so + the
+# Builds the vendored whisper.cpp as shared libraries (libwhisper.so, libparakeet.so + the
 # ggml libs) plus libwhisper_jni.so, the thin JNI bridge behind WhisperBridge.kt.
 
 cmake_minimum_required(VERSION 3.22.1)
@@ -17,10 +17,21 @@ set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 
+# One CPU backend per instruction-set level (ARMv8.0 base, ARMv8.2 with dot product and
+# fp16, ARMv8.6 with Int8 matrix instructions, ARMv9 …), loaded at run time: ggml picks the
+# best one the phone's processor supports (WhisperBridge calls ggml_backend_load_all_from_path
+# with the app's native library directory). Up to 0.3.0 only the ARMv8.0 base was built,
+# several times slower on every current phone; a single fixed newer level would shut out
+# older phones. The libraries must exist as files: app/build.gradle.kts sets
+# useLegacyPackaging. GGML_NATIVE stays off (cross build).
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
+set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
+
 add_subdirectory(${WHISPER_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/whisper.cpp)
 
 # The JNI bridge — linking whisper provides the whisper.h/ggml.h include
 # directories transitively (whisper exports them PUBLIC and links ggml PUBLIC).
-add_library(whisper_jni SHARED whisper_jni.cpp)
+add_library(whisper_jni SHARED whisper_jni.cpp asr_core.cpp)
 find_library(log-lib log)
-target_link_libraries(whisper_jni whisper ${log-lib})
+target_link_libraries(whisper_jni whisper parakeet ${log-lib})

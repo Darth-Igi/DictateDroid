@@ -19,6 +19,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
 import android.view.GestureDetector
@@ -51,9 +52,11 @@ import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.helpers.RecorderHelper
+import io.github.darthigi.dictatedroid.text.DictationTimings
 import io.github.darthigi.dictatedroid.text.HallucinationFilter
 import io.github.darthigi.dictatedroid.text.InsertionFitter
 import io.github.darthigi.dictatedroid.text.SensitiveField
+import io.github.darthigi.dictatedroid.text.SpeechEngine
 import io.github.darthigi.dictatedroid.text.UndoInsertion
 import io.github.darthigi.dictatedroid.text.WritingMode
 import io.github.darthigi.dictatedroid.ui.InputViewLayoutHolder
@@ -124,6 +127,10 @@ class VoiceInputService: InputMethodService () {
 
     /* Active favourite (ISO code) chosen on the panel; held in the service so it survives IME show/hide */
     private var activeLanguageCode: String? = null
+
+
+    /* Engine of the selected speech model file, from its header — null until checked or for no usable file */
+    private var modelEngine: SpeechEngine? = null
 
     /* Cached result of the last model validity check; the mic stays disabled until a usable model is confirmed */
     private var modelUsable: Boolean = false
@@ -542,13 +549,25 @@ class VoiceInputService: InputMethodService () {
             // loads lazily on first use, reuses the resident model, reloads if the picked model changed;
             // false means the model is no longer usable — handled in the else branch below
             else if (WhisperBridge.ensureModelLoaded(this)) {
-                // null (auto mode) enables whisper's auto-detection; otherwise the active favourite ISO code
-                val language: String? = resolveTranscriptionLanguage()
+                val engine: SpeechEngine = WhisperBridge.loadedEngine ?: SpeechEngine.WHISPER
+                // null (auto mode) enables whisper's auto-detection; otherwise the active favourite ISO code.
+                // Parakeet detects the language itself: the clean-up then guesses it from the text
+                val language: String? = if (engine == SpeechEngine.PARAKEET) null else resolveTranscriptionLanguage()
+                val startTime: Long = SystemClock.elapsedRealtime()
                 val transcript: String? = WhisperBridge.transcribe(samples, language)
+                // numbers only, never text: shown under Settings → About so a slow phone can be reported with figures
+                DictationLog.add(
+                    DictationTimings.Entry(
+                        audioMillis = samples.size / 16L, loadMillis = WhisperBridge.lastLoadMillis,
+                        recognitionMillis = SystemClock.elapsedRealtime() - startTime,
+                        engine = engine.label, model = PreferencesHelper.loadModelDisplayName(),
+                        cpu = WhisperBridge.cpuFeatures ?: "", failed = transcript == null
+                    )
+                )
                 if (transcript != null) {
                     // never log dictated text: logcat is readable by adb and by apps holding READ_LOGS
                     Log.i(TAG, "Transcript produced (${transcript.length} chars).")
-                    recognizedNothing = !commitTranscript(transcript, samples, language)
+                    recognizedNothing = !commitTranscript(transcript, samples, language, engine)
                 }
             } else {
                 // the model became unusable since the panel last checked (e.g. the file vanished) — warn and drop the
@@ -635,10 +654,10 @@ class VoiceInputService: InputMethodService () {
     /* Cleans the transcript (invented text, fillers, dictionary, e-mail addresses, times), sends it through the
        chosen writing mode and commits it at the cursor, fitted to the text around it; returns whether anything
        was committed. A dictation is never lost: whatever fails, the text goes in as it was said. */
-    private suspend fun commitTranscript(transcript: String, samples: FloatArray, language: String?): Boolean {
+    private suspend fun commitTranscript(transcript: String, samples: FloatArray, language: String?, engine: SpeechEngine): Boolean {
         val sensitive: Boolean = isSensitiveField()
         val verbatim: String = try {
-            val spoken: String = TranscriptProcessor.withoutHallucinations(transcript, samples)
+            val spoken: String = TranscriptProcessor.withoutHallucinations(transcript, samples, engine)
             // empty or whitespace-only means nothing was recognized — commit nothing; the caller shows a subtle hint instead
             if (spoken.isBlank()) return false
             // a password field gets exactly what was said: no clean-up
@@ -898,8 +917,9 @@ class VoiceInputService: InputMethodService () {
        favourite-language buttons and keeps the active choice checked across IME show/hide */
     private fun configureLanguageSwitcher() {
         if (!::layoutHolder.isInitialized) return
-        // auto-detect mode: no per-utterance choice — hide the selector; transcribe resolves to auto
-        if (PreferencesHelper.loadAutoDetectLanguage()) {
+        // auto-detect mode: no per-utterance choice — hide the selector; transcribe resolves to auto.
+        // Parakeet always detects the language itself: no selector either
+        if (PreferencesHelper.loadAutoDetectLanguage() || modelEngine == SpeechEngine.PARAKEET) {
             layoutHolder.languageSwitcher.visibility = View.GONE
             return
         }
@@ -942,6 +962,11 @@ class VoiceInputService: InputMethodService () {
         if (!hasRecordAudioPermission()) return
         serviceScope.launch {
             val state: ModelHelper.ModelState = withContext(Dispatchers.IO) { ModelHelper.checkModel(this@VoiceInputService) }
+            val engine: SpeechEngine? = withContext(Dispatchers.IO) { ModelHelper.readEngine(this@VoiceInputService) }
+            if (engine != modelEngine) {
+                modelEngine = engine
+                configureLanguageSwitcher()
+            }
             // a permission revoke during the off-main check hands the banner back to permission handling
             if (!hasRecordAudioPermission()) return@launch
             modelUsable = state == ModelHelper.ModelState.VALID

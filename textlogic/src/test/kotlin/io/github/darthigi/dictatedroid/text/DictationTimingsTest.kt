@@ -1,0 +1,38 @@
+package io.github.darthigi.dictatedroid.text
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DictationTimingsTest {
+
+    private fun entry(n: Long, model: String = "ggml-parakeet-tdt-0.6b-v3-q8_0.bin") =
+        DictationTimings.Entry(n * 1000, 0, n * 100, "Parakeet", model, "CPU NEON DOTPROD", false)
+
+    @Test
+    fun newestFirstAndAtMostFive() {
+        var stored = ""
+        for (n in 1L..7L) stored = DictationTimings.add(stored, entry(n))
+        val read = DictationTimings.read(stored)
+        assertEquals(listOf(7L, 6L, 5L, 4L, 3L), read.map { it.audioMillis / 1000 })
+    }
+
+    @Test
+    fun readsBackWhatWasStored() {
+        val e = DictationTimings.Entry(4200, 1300, 950, "Whisper", "ggml-small-q5_1.bin", "CPU NEON", true)
+        assertEquals(listOf(e), DictationTimings.read(DictationTimings.add("", e)))
+    }
+
+    @Test
+    fun aSeparatorOrLineBreakInTheModelNameCannotBreakTheList() {
+        val stored = DictationTimings.add(DictationTimings.add("", entry(1, "a|b\nc")), entry(2))
+        val read = DictationTimings.read(stored)
+        assertEquals(2, read.size)
+        assertEquals("a b c", read[1].model)
+    }
+
+    @Test
+    fun unreadableLinesAreSkipped() {
+        assertEquals(listOf(entry(1)), DictationTimings.read(DictationTimings.add("kaputt\n1|2", entry(1))))
+        assertEquals(emptyList(), DictationTimings.read(""))
+    }
+}

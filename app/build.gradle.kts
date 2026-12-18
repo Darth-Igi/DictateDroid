@@ -77,6 +77,14 @@ android {
             signingConfig = signingConfigs.getByName("test")
         }
     }
+    // ggml looks for its CPU backend variants (libggml-cpu-android_armv8.2_2.so …) as files in
+    // the native library directory and loads the best one the processor supports. Stored
+    // uncompressed inside the APK (the default) they would not be files there.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     lint {
         // A string missing in one language falls back to English at runtime — worth a
         // warning, not a failed build. (Upstream ships partial et/de translations.)

@@ -66,6 +66,9 @@ class SettingsFragment: PreferenceFragmentCompat () {
     private lateinit var modelFilePreference: Preference
 
     /* The warning banner (hosted in the activity layout) shown when no usable model is selected */
+    /* The "last dictations" row under About — refreshed on every resume */
+    private var dictationTimings: Preference? = null
+
     private var warningBanner: View? = null
     private var warningText: TextView? = null
 
@@ -447,6 +450,24 @@ class SettingsFragment: PreferenceFragmentCompat () {
         }
         aboutCategory.addPreference(appVersion)
 
+        // last dictations: figures only (durations, engine, model, CPU variant), never text — tap to copy
+        dictationTimings = Preference(context).apply {
+            title = getString(R.string.pref_dictation_timings_title)
+            setIcon(R.drawable.ic_info_24)
+            isPersistent = false
+            setOnPreferenceClickListener { preference ->
+                val clipData: ClipData = ClipData.newPlainText(preference.title, preference.summary)
+                val clipboardManager: ClipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboardManager.setPrimaryClip(clipData)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    Toast.makeText(context, R.string.toast_message_copied_to_clipboard, Toast.LENGTH_LONG).show()
+                }
+                true
+            }
+        }
+        aboutCategory.addPreference(dictationTimings!!)
+        refreshDictationTimings()
+
         // last error: only there when something went wrong — lets a tester read and copy it without adb
         val lastError = Preference(context).apply {
             title = getString(R.string.pref_last_error_title)
@@ -487,6 +508,19 @@ class SettingsFragment: PreferenceFragmentCompat () {
     override fun onResume() {
         super.onResume()
         refreshModelState()
+        refreshDictationTimings()
+    }
+
+    /* Shows the figures of the last dictations (they change while the keyboard is used) */
+    private fun refreshDictationTimings() {
+        val preference: Preference = dictationTimings ?: return
+        val lines: String = DictationLog.describe(requireContext())
+        val cpu: String = DictationLog.lastCpu()
+        preference.summary = when {
+            lines.isEmpty() -> getString(R.string.pref_dictation_timings_none)
+            cpu.isEmpty() -> lines
+            else -> lines + "\n" + getString(R.string.pref_dictation_timings_cpu, cpu)
+        }
     }
 
     /* Checks the stored model off the main thread and updates the warning banner with the result */

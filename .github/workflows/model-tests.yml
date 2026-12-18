@@ -90,3 +90,35 @@ jobs:
           build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf fd-switch empty.txt question.txt 40 0 Berlin
           build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf reuse instruction.txt first.txt 40 0 Berlin second.txt Hamburg
           build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf prepare instruction.txt first.txt 40 0 Berlin
+
+      # The app's speech recognition core (app/src/main/cpp/asr_core.cpp) with real models: the
+      # CPU backend variants are loaded at run time as in the app, the model comes through a file
+      # descriptor, and the text must contain what JFK says in whisper.cpp's sample. Parakeet
+      # q8_0 is the model the app recommends; Whisper base is the smallest real Whisper.
+      # clang as the Android NDK: GCC does not know the ARM SME variants.
+      - uses: actions/cache@v4
+        id: speech-models
+        with:
+          path: |
+            models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
+            models/ggml-base-q5_1.bin
+          key: speech-models-parakeet-q8_0-whisper-base-q5_1
+
+      - name: Fetch the speech models
+        if: steps.speech-models.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p models
+          curl -fsSL --retry 3 -o models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
+          curl -fsSL --retry 3 -o models/ggml-base-q5_1.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+
+      - name: Recognize speech (Parakeet and Whisper)
+        run: |
+          sudo apt-get install -y -q libomp-dev > /dev/null
+          cmake -S app/src/hosttest -B build/asr-host -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ > /dev/null
+          cmake --build build/asr-host -j "$(nproc)" > /dev/null
+          ls build/asr-host/bin
+          for model in ggml-parakeet-tdt-0.6b-v3-q8_0.bin ggml-base-q5_1.bin; do
+            echo "::group::$model"
+            ASR_LANGUAGE=en build/asr-host/bin/asr_host models/$model external/whisper.cpp/samples/jfk.wav country ask
+            echo "::endgroup::"
+          done

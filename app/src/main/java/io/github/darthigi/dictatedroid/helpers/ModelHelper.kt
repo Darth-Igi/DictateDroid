@@ -19,6 +19,8 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.darthigi.dictatedroid.Keys
+import io.github.darthigi.dictatedroid.text.SpeechEngine
+import io.github.darthigi.dictatedroid.text.SpeechModelType
 
 
 /*
@@ -74,6 +76,34 @@ object ModelHelper {
             Log.w(TAG, "Unable to open the model file. ${exception.localizedMessage}")
             null
         }
+    }
+
+
+    /* Which engine the stored model file is for (by its header) — null when it is neither or cannot be read; blocking I/O */
+    fun readEngine(context: Context): SpeechEngine? {
+        val uriString: String = PreferencesHelper.loadModelUri()
+        if (uriString.isEmpty()) return null
+        return try {
+            context.contentResolver.openInputStream(Uri.parse(uriString))?.use { stream ->
+                SpeechModelType.detect(readFully(stream, SpeechModelType.HEADER_BYTES))
+            }
+        } catch (exception: Exception) {
+            Log.w(TAG, "Unable to read the model header. ${exception.localizedMessage}")
+            null
+        }
+    }
+
+
+    /* Reads up to count bytes — fewer only at the end of the stream */
+    private fun readFully(stream: java.io.InputStream, count: Int): ByteArray {
+        val bytes = ByteArray(count)
+        var offset = 0
+        while (offset < count) {
+            val read: Int = stream.read(bytes, offset, count - offset)
+            if (read < 0) break
+            offset += read
+        }
+        return if (offset == count) bytes else bytes.copyOf(offset)
     }
 
 

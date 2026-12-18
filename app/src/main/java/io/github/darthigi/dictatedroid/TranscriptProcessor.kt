@@ -18,6 +18,7 @@ import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.text.DictionaryText
 import io.github.darthigi.dictatedroid.text.GermanVariant
 import io.github.darthigi.dictatedroid.text.HallucinationFilter
+import io.github.darthigi.dictatedroid.text.SpeechEngine
 import io.github.darthigi.dictatedroid.text.TranscriptPostProcessor
 import java.util.Locale
 
@@ -27,9 +28,11 @@ import java.util.Locale
  */
 object TranscriptProcessor {
 
-    /* Drops text the speech model invented on a recording without speech ("Thank you.", subtitle
-       credits). Returns the remaining text, empty when nothing real was said. */
-    fun withoutHallucinations(transcript: String, samples: FloatArray): String {
+    /* Drops text Whisper invented on a recording without speech ("Thank you.", subtitle credits),
+       learnt from its training on subtitles. Returns the remaining text, empty when nothing real was
+       said. Parakeet does not invent such phrases: its text is kept as it is. */
+    fun withoutHallucinations(transcript: String, samples: FloatArray, engine: SpeechEngine): String {
+        if (engine == SpeechEngine.PARAKEET) return transcript
         val longestVoicedRun: Double = HallucinationFilter.longestVoicedRun(samples)
         return HallucinationFilter.whisperText(transcript, longestVoicedRun) ?: ""
     }

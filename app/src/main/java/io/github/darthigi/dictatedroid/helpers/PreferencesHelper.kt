@@ -107,6 +107,16 @@ object PreferencesHelper {
         return sharedPreferences.getString(Keys.PREF_MODEL_DISPLAY_NAME, "") ?: ""
     }
 
+    /* Saves the figures of the last dictations (see DictationTimings) */
+    fun saveDictationTimings(stored: String) {
+        sharedPreferences.edit().putString(Keys.PREF_DICTATION_TIMINGS, stored).apply()
+    }
+
+    /* Loads the figures of the last dictations, empty when there were none */
+    fun loadDictationTimings(): String {
+        return sharedPreferences.getString(Keys.PREF_DICTATION_TIMINGS, "") ?: ""
+    }
+
     /* Loads whether hesitation sounds ("äh", "ähm") are removed from a transcript */
     fun loadRemoveFillerWords(): Boolean {
         return sharedPreferences.getBoolean(Keys.PREF_REMOVE_FILLER_WORDS, Keys.DEFAULT_REMOVE_FILLER_WORDS)

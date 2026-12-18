@@ -33,17 +33,17 @@
     <string name="pref_model_file_summary_none">No model selected</string>
     <string name="pref_model_file_summary_invalid">Selected model missing or invalid</string>
     <!-- settings: model warning banner (shown when no usable Whisper model is selected) -->
-    <string name="banner_model_missing">No Whisper model selected.</string>
-    <string name="banner_model_unreadable">Your Whisper model can\'t be opened. It may have been moved or deleted.</string>
-    <string name="banner_model_invalid">The selected file isn\'t a valid Whisper model.</string>
+    <string name="banner_model_missing">No speech model selected.</string>
+    <string name="banner_model_unreadable">Your speech model can\'t be opened. It may have been moved or deleted.</string>
+    <string name="banner_model_invalid">The selected file isn\'t a valid Parakeet or Whisper model.</string>
     <string name="banner_model_choose_button">Choose file</string>
     <!-- toast: shown when a picked file is not a valid Whisper model -->
-    <string name="toast_model_invalid">That file isn\'t a valid Whisper model.</string>
+    <string name="toast_model_invalid">That file isn\'t a valid Parakeet or Whisper model.</string>
     <string name="pref_model_info_title">Model download guidance</string>
-    <string name="pref_model_info_summary">Which Whisper model to download and where</string>
-    <string name="model_info_dialog_title">Download a Whisper model</string>
-    <string name="model_info_dialog_message">DictateDroid needs a Whisper model file in GGML format. Download one from the Hugging Face repository ggerganov/whisper.cpp:\n\n• ggml-base-q5_1.bin (~60 MB), the recommended default\n• ggml-small-q5_1.bin (~190 MB), better quality but slower\n• ggml-tiny-q5_1.bin (~32 MB), for older or weak devices\n\nUse a multilingual model only. The .en (English-only) variants break both language modes.</string>
-    <string name="model_info_url">https://huggingface.co/ggerganov/whisper.cpp/tree/main</string>
+    <string name="pref_model_info_summary">Which speech model to download and where</string>
+    <string name="model_info_dialog_title">Download a speech model</string>
+    <string name="model_info_dialog_message">DictateDroid needs a speech model file. Recommended is Parakeet TDT 0.6B v3 from the Hugging Face repository ggml-org/parakeet-GGUF: several times faster than Whisper, with fewer errors in our German test, punctuation included. It detects the language itself (25 European languages).\n\n• ggml-parakeet-tdt-0.6b-v3-q8_0.bin (670 MB), recommended\n• ggml-parakeet-tdt-0.6b-v3-q4_k.bin (416 MB), for phones with 6 GB of memory or less\n\nWhisper models still work (repository ggerganov/whisper.cpp, e.g. ggml-small-q5_1.bin, 190 MB); multilingual only, the .en variants break both language modes.</string>
+    <string name="model_info_url">https://huggingface.co/ggml-org/parakeet-GGUF/tree/main</string>
     <string name="model_info_open_button">Open Hugging Face</string>
     <string name="dialog_button_close">Close</string>
 
@@ -158,7 +158,7 @@
     <string name="descr_backspace_button">Delete previous character</string>
     <string name="descr_language_switcher">Recognition language</string>
     <string name="descr_recording">Recording</string>
-    <string name="input_view_model_warning">No usable Whisper model. Tap to choose one.</string>
+    <string name="input_view_model_warning">No usable speech model. Tap to choose one.</string>
     <string name="input_view_permission_denied">Microphone access needed. Tap to grant.</string>
     <string name="input_view_transcribing">Transcribing…</string>
     <string name="input_view_no_speech">Nothing recognized</string>
@@ -183,6 +183,12 @@
     <string name="descr_punctuation_key_period">Insert a period</string>
     <string name="descr_punctuation_key_question">Insert a question mark</string>
     <string name="descr_punctuation_key_exclamation">Insert an exclamation mark</string>
+    <string name="pref_dictation_timings_title">Last dictations</string>
+    <string name="pref_dictation_timings_none">No dictation yet. Shows how long speaking and recognition took, without any text.</string>
+    <string name="pref_dictation_timings_line">%1$s spoken, recognized in %2$s (%3$s, %4$s)</string>
+    <string name="pref_dictation_timings_load">, model loaded in %1$s</string>
+    <string name="pref_dictation_timings_failed">, failed</string>
+    <string name="pref_dictation_timings_cpu">Processor variant: %1$s</string>
     <string name="pref_last_error_title">Last error</string>
     <string name="pref_last_error_summary">Something went wrong. Tap to read and copy the details. They hold no dictated text and stay on this device.</string>
     <string name="last_error_copy_button">Copy</string>
