@@ -349,6 +349,52 @@ bool configure(Session * session, int threads, bool pooled, const std::vector<in
 }
 
 
+bool save_prefix(Session * session, const std::string & system, const char * path) {
+    if (session == nullptr || session->cached.empty()) return false;
+    try {
+        // what the context must hold: the instruction with an empty user text, nothing more
+        std::string prompt;
+        std::vector<int> ids;
+        if (!format_prompt(session, system, "", prompt) || !tokenize(session, prompt, ids)) return false;
+        const std::vector<llama_token> expected(ids.begin(), ids.end());
+        if (session->cached != expected) {
+            report(1, "Not saving the instruction: the context holds more than the instruction.");
+            return false;
+        }
+        const std::string partial = std::string(path) + ".part";
+        if (llama_state_seq_save_file(session->context, partial.c_str(), 0, session->cached.data(), session->cached.size()) == 0) {
+            unlink(partial.c_str());
+            return false;
+        }
+        // a file that exists is complete: written under another name, then renamed
+        return rename(partial.c_str(), path) == 0;
+    } catch (...) {
+        return false;
+    }
+}
+
+
+bool restore_prefix(Session * session, const char * path) {
+    if (session == nullptr) return false;
+    forget(session);
+    try {
+        const int32_t capacity = static_cast<int32_t>(llama_n_ctx(session->context));
+        std::vector<llama_token> tokens(static_cast<size_t>(capacity));
+        size_t count = 0;
+        if (llama_state_seq_load_file(session->context, path, 0, tokens.data(), tokens.size(), &count) == 0 || count == 0) {
+            forget(session);
+            return false;
+        }
+        tokens.resize(count);
+        session->cached = tokens;
+        return true;
+    } catch (...) {
+        forget(session);
+        return false;
+    }
+}
+
+
 const Stats & stats(const Session * session) {
     return session->stats;
 }

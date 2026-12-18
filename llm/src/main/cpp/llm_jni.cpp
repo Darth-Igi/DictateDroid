@@ -121,6 +121,30 @@ Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeStats(JNIEnv * env, job
 }
 
 
+/* Writes the read instruction to a file (see llm_core.h: only right after the read-ahead) */
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeSavePrefix(JNIEnv * env, jobject /*thiz*/, jlong handle, jbyteArray system_bytes, jstring path) {
+    auto * session = reinterpret_cast<llm::Session *>(handle);
+    if (session == nullptr || path == nullptr) return JNI_FALSE;
+    const char * path_chars = env->GetStringUTFChars(path, nullptr);
+    const bool saved = llm::save_prefix(session, to_string(env, system_bytes), path_chars);
+    env->ReleaseStringUTFChars(path, path_chars);
+    return saved ? JNI_TRUE : JNI_FALSE;
+}
+
+
+/* Loads an instruction written by nativeSavePrefix into a fresh session of the same model */
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeRestorePrefix(JNIEnv * env, jobject /*thiz*/, jlong handle, jstring path) {
+    auto * session = reinterpret_cast<llm::Session *>(handle);
+    if (session == nullptr || path == nullptr) return JNI_FALSE;
+    const char * path_chars = env->GetStringUTFChars(path, nullptr);
+    const bool restored = llm::restore_prefix(session, path_chars);
+    env->ReleaseStringUTFChars(path, path_chars);
+    return restored ? JNI_TRUE : JNI_FALSE;
+}
+
+
 /* Asks a running generation to stop. Safe to call from any thread. */
 extern "C" JNIEXPORT void JNICALL
 Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeCancel(JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {

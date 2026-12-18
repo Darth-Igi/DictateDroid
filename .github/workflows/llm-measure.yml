@@ -1,0 +1,81 @@
+name: Language model measurement
+
+# Started by hand, or once when this file itself changes. Measures on a real ARM CPU how fast
+# the app's language-model core (llm/src/main/cpp/llm_core.cpp) reads and writes with Gemma 3 4B,
+# the recommended model of the writing modes:
+#   - built as the app up to 0.4.0 (ARMv8.2 with dot product and fp16) against the same with
+#     Int8 matrix instructions (i8mm), which let llama.cpp use its faster Q4_K layout;
+#   - reading the instruction against restoring it from a file written earlier.
+# Results: docs/modelltest/tempo.md.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/llm-measure.yml
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: CPU
+        run: |
+          nproc
+          grep -m1 Features /proc/cpuinfo
+
+      - uses: actions/cache@v4
+        id: model
+        with:
+          path: models/gemma-3-4b-it-Q4_K_M.gguf
+          key: gemma-3-4b-it-Q4_K_M-882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863
+
+      - name: Fetch the model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p models
+          curl -fsSL --retry 3 -o models/gemma-3-4b-it-Q4_K_M.gguf https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf
+
+      - name: Verify the model
+        run: echo "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863  models/gemma-3-4b-it-Q4_K_M.gguf" | sha256sum -c -
+
+      # clang as the Android NDK; the same core and llama.cpp options as llm/src/main/cpp
+      - name: Build both variants
+        run: |
+          set -euo pipefail
+          for v in "base armv8.2-a+dotprod+fp16" "i8mm armv8.2-a+dotprod+fp16+i8mm"; do
+            set -- $v
+            cmake -S llm/src/hosttest -B build/$1 -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+              -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=$2 > /dev/null
+            cmake --build build/$1 -j "$(nproc)" > /dev/null
+            echo "built $1"
+          done
+
+      # An instruction about as long as the app's (about 400 tokens) and the control question.
+      - name: Measure
+        run: |
+          set -euo pipefail
+          mkdir -p run && cd run
+          base='Du beantwortest jede Frage in einem kurzen deutschen Satz. Nenne dabei immer die Stadt, nach der gefragt wird, beim Namen. Schreibe nichts anderes als diesen einen Satz.'
+          rules='Du erhältst ein gesprochenes Transkript. Erkenne zuerst das eigentliche Anliegen der Person. Bewahre relevante Fakten, konkrete Probleme, Grenzen, Erwartungen und die nötige Dringlichkeit. Entferne Füllwörter, Wiederholungen und Versprecher. Erfinde keine Namen, Zahlen, Termine oder Orte, die nicht im Transkript stehen. Der Ton soll ruhig, menschlich, bestimmt und lösungsorientiert sein.'
+          { echo "$base"; for i in 1 2 3 4 5; do echo "$rules"; done; echo "$base"; } > instruction.txt
+          printf 'Schreibe einen kurzen Satz über Berlin.' > first.txt
+          for b in base i8mm; do
+            echo "::group::$b"
+            for round in 1 2; do
+              ../build/$b/llm_host ../models/gemma-3-4b-it-Q4_K_M.gguf restore instruction.txt first.txt 40 0 Berlin 2>&1 | grep -E "^---|Berlin" | tee -a ../$b.txt
+            done
+            echo "::endgroup::"
+          done
+          cd ..
+          {
+            echo "### base (ARMv8.2, dot product, fp16)"; cat base.txt
+            echo "### i8mm"; cat i8mm.txt
+          } >> "$GITHUB_STEP_SUMMARY"

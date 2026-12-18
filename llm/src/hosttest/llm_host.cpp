@@ -3,6 +3,7 @@
  * Runs the app's language-model core on the build machine with a real model.
  *
  *   llm_host <model.gguf> path|fd|fd-nommap|fd-norepack|fd-pooled|fd-bound|fd-switch|prepare <system.txt> <user.txt> [max_tokens] [temperature] [expected word]
+ *   llm_host <model.gguf> restore <system.txt> <user.txt> <max_tokens> <temperature> <expected word>
  *   llm_host <model.gguf> reuse <system.txt> <user.txt> <max_tokens> <temperature> <expected word> <second user.txt> <second expected word>
  *
  * Prints the formatted prompt, its first token ids, the answer and the timings.
@@ -12,12 +13,18 @@
  * prepare lets the model read the instruction first, with no dictation and nothing to write, as the app
  * does while the user is still speaking; the request that follows must build on it.
  * fd-switch changes these settings back and forth between requests, as the trial run does.
+ * restore reads the instruction ahead, writes it to a file, releases the model, loads it again and
+ * restores the instruction from the file, as the app does after the model was released for idling:
+ * the request must build on the restored instruction and answer correctly. Writing the file after a
+ * real request (with a dictation in the context) must be refused.
  * reuse asks two requests with the same instruction one after the other, as two dictations in the
  * same writing mode: the second must build on the first (reused tokens) and still answer correctly.
  */
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <fstream>
 #include <sstream>
@@ -54,6 +61,57 @@ int main(int argc, char ** argv) {
     const int threads = static_cast<int>(std::min(4u, std::max(1u, std::thread::hardware_concurrency())));
 
     llm::init(log_to_stderr);
+
+    if (how == "restore") {
+        if (argc < 8) { std::fprintf(stderr, "restore needs max_tokens, temperature and the expected word\n"); return 2; }
+        auto now = [] { return std::chrono::steady_clock::now(); };
+        auto ms = [](auto d) { return static_cast<long>(std::chrono::duration_cast<std::chrono::milliseconds>(d).count()); };
+        const std::string file = "instruction.state";
+        auto open_model = [&]() -> llm::Session * {
+            const int fd = open(argv[1], O_RDONLY);
+            return fd < 0 ? nullptr : llm::load_fd(fd, 2048, threads);
+        };
+        llm::Session * first = open_model();
+        if (first == nullptr) { std::fprintf(stderr, "model did not load\n"); return 1; }
+        std::string nothing;
+        if (!llm::generate(first, system, "", 0, 0.0f, nothing)) { std::fprintf(stderr, "preparing failed\n"); return 1; }
+        const long read_ms = llm::stats(first).prompt_ms;
+        const long read_tokens = llm::stats(first).prompt_tokens;
+        auto t0 = now();
+        if (!llm::save_prefix(first, system, file.c_str())) { std::fprintf(stderr, "saving the instruction failed\n"); return 1; }
+        const long save_ms = ms(now() - t0);
+        struct stat info {};
+        stat(file.c_str(), &info);
+        // with a dictation in the context nothing may be written
+        std::string answer;
+        if (!llm::generate(first, system, user, max_tokens, temperature, answer)) { std::fprintf(stderr, "request failed\n"); return 1; }
+        if (llm::save_prefix(first, system, "refused.state")) { std::fprintf(stderr, "saved a context holding a dictation\n"); return 6; }
+        llm::release(first);
+
+        llm::Session * second = open_model();
+        if (second == nullptr) { std::fprintf(stderr, "model did not load again\n"); return 1; }
+        t0 = now();
+        if (!llm::restore_prefix(second, file.c_str())) { std::fprintf(stderr, "restoring the instruction failed\n"); return 1; }
+        const long restore_ms = ms(now() - t0);
+        const bool ok = llm::generate(second, system, user, max_tokens, temperature, answer);
+        const llm::Stats stats = llm::stats(second);  // a copy: the session is released below
+        std::printf("--- instruction: read %ld tokens in %ld ms; written in %ld ms (%ld KB); restored in %ld ms ---\n",
+                    read_tokens, read_ms, save_ms, static_cast<long>(info.st_size / 1024), restore_ms);
+        std::printf("--- after restoring: reused %ld of %ld prompt tokens, read the rest in %ld ms, wrote %ld tokens in %ld ms ---\n%s\n",
+                    stats.reused_tokens, stats.prompt_tokens, stats.prompt_ms, stats.generated_tokens, stats.generation_ms, answer.c_str());
+        llm::release(second);
+        // a damaged file must be refused, not crash
+        { std::ofstream broken(file, std::ios::binary | std::ios::trunc); broken << "kaputt"; }
+        llm::Session * third = open_model();
+        const bool took_broken = third != nullptr && llm::restore_prefix(third, file.c_str());
+        if (third != nullptr) llm::release(third);
+        if (took_broken) { std::fprintf(stderr, "a damaged file was accepted\n"); return 7; }
+        if (!ok) return 1;
+        if (stats.reused_tokens <= 0) { std::fprintf(stderr, "the request did not build on the restored instruction\n"); return 4; }
+        if (answer.find(argv[7]) == std::string::npos) { std::fprintf(stderr, "the answer does not contain '%s'\n", argv[7]); return 3; }
+        return 0;
+    }
+
     llm::Session * session = nullptr;
     if (how.rfind("fd", 0) == 0 || how == "reuse" || how == "prepare") {
         const int fd = open(argv[1], O_RDONLY);
