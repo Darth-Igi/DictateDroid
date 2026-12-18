@@ -18,11 +18,11 @@ set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 
 # One CPU backend per instruction-set level (ARMv8.0 base, ARMv8.2 with dot product and
-# fp16, ARMv8.6 with Int8 matrix instructions, ARMv9 …), loaded at run time: ggml picks the
-# best one the phone's processor supports (WhisperBridge calls ggml_backend_load_all_from_path
-# with the app's native library directory). Up to 0.3.0 only the ARMv8.0 base was built,
-# several times slower on every current phone; a single fixed newer level would shut out
-# older phones. The libraries must exist as files: app/build.gradle.kts sets
+# fp16, ARMv8.6 with Int8 matrix instructions, ARMv9 …), loaded at run time: asr_core.cpp
+# takes the best one without SVE that the phone's processor supports (the ARMv9 variants are
+# not packaged, see app/build.gradle.kts). Up to 0.3.0 only the ARMv8.0 base was built:
+# Parakeet three times, Whisper a third slower (docs/spracherkennung/messung.md); a single
+# fixed newer level would shut out older phones. The libraries must exist as files: app/build.gradle.kts sets
 # useLegacyPackaging. GGML_NATIVE stays off (cross build).
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)

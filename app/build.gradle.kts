@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.darthigi.dictatedroid"
         minSdk = 29
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.3.0"
+        versionCode = 8
+        versionName = "0.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -77,12 +77,15 @@ android {
             signingConfig = signingConfigs.getByName("test")
         }
     }
-    // ggml looks for its CPU backend variants (libggml-cpu-android_armv8.2_2.so …) as files in
-    // the native library directory and loads the best one the processor supports. Stored
-    // uncompressed inside the APK (the default) they would not be files there.
+    // ggml loads its CPU backend variants (libggml-cpu-android_armv8.2_2.so …) as files from
+    // the native library directory; stored uncompressed inside the APK (the default) they would
+    // not be files there.
+    // The ARMv9 variants (SVE, SVE2, SME) are left out: WhisperBridge never loads them, they
+    // made Whisper about twice as slow on the ARM test machine (docs/spracherkennung/messung.md).
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            excludes += "**/libggml-cpu-android_armv9*.so"
         }
     }
     lint {

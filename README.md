@@ -2,8 +2,8 @@
 
 DictateDroid ist eine Sprach-Tastatur (Eingabemethode) für Android: Mikrofonknopf halten,
 sprechen, loslassen – der Text erscheint im aktiven Textfeld. Die Spracherkennung läuft
-vollständig auf dem Gerät mit [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und
-einer Modelldatei, die du selbst auswählst.
+vollständig auf dem Gerät mit [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (Parakeet
+oder Whisper) und einer Modelldatei, die du selbst auswählst.
 
 **Stand:** früher Entwurf. Das Diktat funktioniert, einschließlich der Textlogik nach dem
 Vorbild von Blitztext. Die vier Schreibmodi sind als Knöpfe in der Tastatur, siehe
@@ -32,9 +32,14 @@ zusätzlich die fertigen APKs mit `aapt2` (`tools/check-apk-permissions.sh`).
 
 ## Einrichtung
 
-1. Ein mehrsprachiges Whisper-Modell im GGML-Format besorgen (z. B. `ggml-base-q5_1.bin`
-   oder `ggml-small-q5_1.bin` aus dem Hugging-Face-Repository `ggerganov/whisper.cpp`) und
-   aufs Gerät kopieren. Keine `.en`-Variante.
+1. Ein Spracherkennungsmodell besorgen und aufs Gerät kopieren. Empfohlen ist **Parakeet TDT
+   0.6B v3**, Datei `ggml-parakeet-tdt-0.6b-v3-q8_0.bin` (670 MB) aus dem
+   Hugging-Face-Repository `ggml-org/parakeet-GGUF`, für Telefone mit 6 GB Arbeitsspeicher
+   oder weniger `…-q4_k.bin` (416 MB). Parakeet ist in unserer
+   [Messung](docs/spracherkennung/messung.md) auf ARM 8,5-mal schneller als Whisper small, macht
+   weniger Fehler und erkennt die Sprache selbst (25 europäische Sprachen). Whisper-Modelle
+   (`ggml-small-q5_1.bin` usw. aus `ggerganov/whisper.cpp`, keine `.en`-Variante) gehen weiterhin;
+   die App erkennt am Dateikopf, welche Art Modell es ist.
 2. DictateDroid öffnen, **Modelldatei** antippen und die Datei auswählen.
 3. Unter **Einrichtung** die Tastatur aktivieren und die Mikrofonberechtigung erteilen.
 4. In einem Textfeld zu DictateDroid wechseln, Mikrofonknopf halten, sprechen, loslassen.
@@ -80,7 +85,9 @@ nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
 3. ✅ Lokales Sprachmodell (llama.cpp, GGUF per Dateiauswahl), Probelauf in den Einstellungen;
    Modellvergleich auf Deutsch: [docs/modelltest/ergebnis.md](docs/modelltest/ergebnis.md)
 4. ✅ Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
-5. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), Parakeet über sherpa-onnx, verschlüsselter Verlauf, eigene Modi, Audiodateien
+5. ✅ Parakeet als zweite Spracherkennung (aus whisper.cpp, sherpa-onnx ist nicht nötig);
+   schnelle Rechenbefehle je nach Prozessor: [Messung](docs/spracherkennung/messung.md)
+6. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), verschlüsselter Verlauf, eigene Modi, Audiodateien
 
 ## Herkunft und Lizenz
 

@@ -17,8 +17,8 @@ enum class Engine { whisper, parakeet };
 
 struct Model;
 
-/* Loads every ggml backend library found in dir (the CPU variants), so ggml can pick the
-   best one the processor supports. Returns the features of the chosen CPU backend
+/* Loads the CPU backend variant to use from dir: on ARM the best one without SVE that the
+   processor supports, elsewhere the one ggml picks among all found in dir. Returns the features of the chosen CPU backend
    ("NEON DOTPROD …"), or an empty string when no CPU backend could be loaded. Call once
    before load(); later calls return the same answer without loading anything again. */
 std::string load_backends(const char * dir);

@@ -29,7 +29,28 @@ std::string load_backends(const char * dir) {
     static std::once_flag once;
     static std::string features;
     std::call_once(once, [dir] {
-        ggml_backend_load_all_from_path(dir);
+        // On ARM the best variant without SVE: ggml would pick an SVE/SVE2/SME variant on
+        // current phones, and with 128-bit vectors those made Whisper about twice as slow as
+        // the NEON variants on the ARM test machine (docs/spracherkennung/messung.md).
+        // ggml_backend_load refuses a variant the processor cannot run.
+        static const char * preferred[] = {
+            "libggml-cpu-android_armv8.6_1.so",  // dot product, fp16, Int8 matrix (i8mm)
+            "libggml-cpu-android_armv8.2_2.so",  // dot product, fp16
+            "libggml-cpu-android_armv8.2_1.so",  // dot product
+            "libggml-cpu-android_armv8.0_1.so",  // base set
+        };
+        bool loaded = false;
+        for (const char * name : preferred) {
+            const std::string path = std::string(dir) + "/" + name;
+            if (access(path.c_str(), R_OK) == 0 && ggml_backend_load(path.c_str()) != nullptr) {
+                loaded = true;
+                break;
+            }
+        }
+        // elsewhere (x86, the host test) ggml chooses itself
+        if (!loaded) {
+            ggml_backend_load_all_from_path(dir);
+        }
         ggml_backend_reg_t cpu = ggml_backend_reg_by_name("CPU");
         if (cpu == nullptr) {
             return;
