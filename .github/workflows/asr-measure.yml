@@ -1,6 +1,7 @@
 name: Speech recognition measurement
 
-# Started by hand only. Compares, on a real ARM CPU, how fast and how well the speech
+# Started by hand, or once when this file itself changes (a workflow that is not yet on the
+# default branch cannot be started by hand). Compares, on a real ARM CPU, how fast and how well the speech
 # recognition variants DictateDroid could ship transcribe German speech:
 #   - Whisper small q5_1 built for the ARMv8.0 base instruction set (as up to 0.3.0),
 #     with dot product + fp16 (ARMv8.2), with Int8 matrix instructions (i8mm), and the
@@ -11,6 +12,9 @@ name: Speech recognition measurement
 # runner, never committed. Results: docs/spracherkennung/messung.md.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/asr-measure.yml
 
 permissions:
   contents: read
