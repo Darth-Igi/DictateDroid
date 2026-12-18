@@ -74,29 +74,33 @@ jobs:
           build dl   -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON
           ls build/dl/bin
 
+      # As many threads as the runner has cores (the first run used 4 on 2 cores). "dl-nosve":
+      # the run-time build with its SVE variants removed, so the loader has to take ARMv8.2.
       - name: Measure
         run: |
           set -euo pipefail
+          mkdir -p build/dlnosve
+          cp -a build/dl/bin build/dlnosve/bin
+          rm -f build/dlnosve/bin/libggml-cpu-armv8.2_3.so build/dlnosve/bin/libggml-cpu-armv8.6_*.so build/dlnosve/bin/libggml-cpu-armv9*.so
           W=$(ls audio/de/*.wav)
-          M="python3 tools/asr-measure.py --refs audio/de/refs.tsv --threads 4"
+          M="python3 tools/asr-measure.py --refs audio/de/refs.tsv --threads $(nproc)"
           {
             echo "| Variante | Sätze | Audio | Laden | Erkennung pro Satz | Echtzeitfaktor | Wortfehler |"
             echo "|---|---|---|---|---|---|---|"
-            for b in v80 v82 i8mm dl; do
+            for b in v80 v82 i8mm dl dlnosve; do
               $M --bin build/$b/bin --label "Whisper small q5_1, $b" --whisper models/whisper-small-q5_1.bin $W
             done
-            for b in v80 i8mm dl; do
+            for b in v80 i8mm dl dlnosve; do
               for q in q8_0 q4_k; do
                 $M --bin build/$b/bin --label "Parakeet $q, $b" --parakeet models/parakeet-$q.bin $W
               done
             done
-            $M --bin build/v80/bin --label "Whisper small q5_1, v80, jfk (en)" --language en --whisper models/whisper-small-q5_1.bin external/whisper.cpp/samples/jfk.wav
-            $M --bin build/dl/bin --label "Whisper small q5_1, dl, jfk (en)" --language en --whisper models/whisper-small-q5_1.bin external/whisper.cpp/samples/jfk.wav
-            $M --bin build/dl/bin --label "Parakeet q8_0, dl, jfk (en)" --parakeet models/parakeet-q8_0.bin external/whisper.cpp/samples/jfk.wav
           } > table.md 2> details.txt
           cat table.md >> "$GITHUB_STEP_SUMMARY"
           cat table.md
           cat details.txt
 
-      - name: Which CPU variant the run-time build chose
-        run: build/dl/bin/whisper-cli -m models/whisper-small-q5_1.bin -f external/whisper.cpp/samples/jfk.wav -l en -t 4 2>&1 | grep -iE "load_backend|system_info|CPU" | head -20
+      - name: Which CPU variant the run-time builds chose
+        run: |
+          build/dlnosve/bin/whisper-cli -m models/whisper-small-q5_1.bin -f external/whisper.cpp/samples/jfk.wav -l en -t 2 2>&1 | grep -iE "load_backend|system_info" | head -5
+          build/dl/bin/whisper-cli -m models/whisper-small-q5_1.bin -f external/whisper.cpp/samples/jfk.wav -l en -t 4 2>&1 | grep -iE "load_backend|system_info|CPU" | head -20
