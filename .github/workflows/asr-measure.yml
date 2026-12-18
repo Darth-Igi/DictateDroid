@@ -56,11 +56,14 @@ jobs:
           done
           cat audio/de/refs.tsv
 
+      # clang, as the Android NDK (GCC 13 does not know the SME variants of the run-time build)
       - name: Build the variants
         run: |
           set -euo pipefail
+          sudo apt-get install -y -q libomp-dev > /dev/null
           build() {
             cmake -S external/whisper.cpp -B build/$1 -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
               -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DGGML_NATIVE=OFF "${@:2}" > /dev/null
             cmake --build build/$1 -j "$(nproc)" --target whisper-cli parakeet-cli > /dev/null
             echo "built $1"
