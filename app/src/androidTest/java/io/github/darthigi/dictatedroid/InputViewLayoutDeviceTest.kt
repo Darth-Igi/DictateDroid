@@ -1,6 +1,7 @@
 // Runs on a device or emulator: the two rows of writing modes must fit a narrow phone (360 dp, like a
 // Pixel 6a or Galaxy A53 with large display size) without a button running off the edge or a label cut short,
-// and the chosen, a tappable and a locked mode button must look different.
+// the chosen, a tappable and a locked mode button must look different, and no button changes its shape
+// when chosen or pressed.
 package io.github.darthigi.dictatedroid
 
 import android.content.res.Configuration
@@ -12,6 +13,7 @@ import com.google.android.material.button.MaterialButton
 import io.github.darthigi.dictatedroid.ui.InputViewLayoutHolder
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,5 +91,27 @@ class InputViewLayoutDeviceTest {
         assertNotEquals("locked chosen and locked", lockedChosen, locked)
         // tappable text is not the grey of a locked button
         assertNotEquals(tappable[1], locked[1])
+    }
+
+    @Test
+    fun aChosenOrPressedButtonKeepsItsShape() {
+        val holder = measuredAt(360, "de")
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            holder.languageSwitcher.visibility = View.VISIBLE
+            holder.modeSwitcher.check(holder.modeButtonCalm.id)
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            // Material 3 Expressive rounds a chosen button in a connected row to an oval; these rows must not
+            listOf(holder.languageSwitcher, holder.modeRowVerbatim, holder.modeSwitcher).forEach { group ->
+                assertFalse("inner corners of ${group.id} change with the state", group.innerCornerSizeStateList?.isStateful == true)
+            }
+            listOf(
+                holder.languageButtonOne, holder.languageButtonTwo, holder.modeButtonVerbatim,
+                holder.modeButtonClean, holder.modeButtonCalm, holder.modeButtonEmoji,
+            ).forEach { button ->
+                assertFalse("${button.text} changes its shape with the state", button.shapeAppearance?.isStateful == true)
+            }
+        }
     }
 }

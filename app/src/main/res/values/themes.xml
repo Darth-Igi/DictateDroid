@@ -7,8 +7,14 @@
 
     </style>
 
+    <!-- Buttons in a connected row keep one shape whether chosen, pressed or not (no morph to an oval) -->
+    <style name="Widget.DictateDroid.GroupButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
+        <item name="shapeAppearanceOverlay">@null</item>
+    </style>
+
     <!-- Writing-mode buttons in three looks: chosen (filled), tappable (primary colour), locked during a dictation (grey) -->
-    <style name="Widget.DictateDroid.ModeButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
+    <style name="Widget.DictateDroid.ModeButton" parent="Widget.DictateDroid.GroupButton">
         <item name="backgroundTint">@color/mode_button_background</item>
         <item name="strokeColor">@color/mode_button_stroke</item>
         <item name="android:textColor">@color/mode_button_content</item>

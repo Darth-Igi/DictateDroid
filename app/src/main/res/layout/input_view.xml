@@ -77,6 +77,7 @@
 
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/language_switcher"
+        app:innerCornerSize="@xml/connected_buttons_fixed_inner_corner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -91,7 +92,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/language_button_one"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.DictateDroid.GroupButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall"
@@ -99,7 +100,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/language_button_two"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.DictateDroid.GroupButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall"
@@ -113,6 +114,7 @@
          The service keeps exactly one button of both rows checked. -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/mode_row_verbatim"
+        app:innerCornerSize="@xml/connected_buttons_fixed_inner_corner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -136,6 +138,7 @@
 
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/mode_switcher"
+        app:innerCornerSize="@xml/connected_buttons_fixed_inner_corner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"

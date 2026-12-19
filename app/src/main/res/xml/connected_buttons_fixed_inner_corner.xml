@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inner corners of the connected button rows: always the same, so a chosen or pressed button keeps its
+     shape (Material 3 Expressive would round a chosen one to an oval). The value is the expressive default. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item app:cornerSize="?attr/shapeCornerSizeSmall" />
+</selector>
