@@ -102,8 +102,11 @@
     <string name="llm_trial_output">Rewritten by the model:\n%1$s</string>
     <string name="llm_trial_numbers">Loading: %1$s s · Reading: %2$s s (%3$d tokens, %4$d reused) · Writing: %5$s tokens/s (%6$d tokens) · Total: %7$s s</string>
     <string name="pref_llm_model_file_summary_checking">%1$s\nChecking the file…</string>
-    <string name="pref_llm_model_file_summary_known">%1$s\nChecked: matches %2$s.</string>
-    <string name="pref_llm_model_file_summary_unknown">%1$s\nNot a file this app knows: another model, or a damaged download. The trial run shows whether it computes correctly.</string>
+    <string name="pref_llm_model_file_summary_known_short">Checked: matches %1$s.</string>
+    <string name="pref_llm_model_file_summary_unknown_short">Not known to the app: another model, or a damaged download. The trial run shows whether it computes correctly.</string>
+    <string name="llm_file_incomplete">Download incomplete: %1$s of %2$s GB (%3$d of %4$d bytes). The download stopped early. Delete the file and download it again.</string>
+    <string name="llm_file_damaged">Download damaged: the file is named or sized like %1$s (%2$d bytes), but its contents differ from the published file. Delete it and download it again.</string>
+    <string name="llm_trial_file_damaged">The model file is damaged, not the phone: a broken download computes nonsense on every device. Delete the file, download it again and wait until the browser reports it as finished.</string>
     <string name="llm_trial_first_title">First dictation (model freshly loaded)</string>
     <string name="llm_trial_second_title">Second dictation (model still loaded)</string>
     <string name="llm_trial_step_second">Second dictation…</string>

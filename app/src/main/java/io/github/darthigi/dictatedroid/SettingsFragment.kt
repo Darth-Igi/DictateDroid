@@ -53,8 +53,11 @@ import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.text.DictionaryText
 import io.github.darthigi.dictatedroid.text.GermanVariant
 import io.github.darthigi.dictatedroid.text.GgufHeader
+import io.github.darthigi.dictatedroid.text.ModelFileCheck
 import io.github.darthigi.dictatedroid.text.WritingMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 
@@ -89,6 +92,8 @@ class SettingsFragment: PreferenceFragmentCompat () {
     /* Launches the Storage Access Framework picker for the language model (GGUF) of the writing modes */
     /* SHA-256 of the selected language-model file once it has been computed */
     private var llmModelChecksum: String? = null
+    /* The file judged by name, size and checksum, once the checksum is known */
+    private var llmModelVerdict: ModelFileCheck.Verdict? = null
 
     private val llmModelPickerLauncher: ActivityResultLauncher<Array<String>> =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -359,7 +364,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
             // tapping offers the download link — opened in the browser; the app itself never downloads
             isSelectable = LlmNative.isSupportedCpu()
             setOnPreferenceClickListener {
-                showLlmDownloadDialog(null)
+                showLlmDownloadDialog(null as String?)
                 true
             }
         }
@@ -616,8 +621,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         llmModelFilePreference.summary = when {
             checking -> getString(R.string.pref_llm_model_file_summary_checking, displayName)
             checksum == null -> displayName
-            else -> LlmBridge.KNOWN_MODEL_CHECKSUMS[checksum]?.let { getString(R.string.pref_llm_model_file_summary_known, displayName, it) }
-                ?: getString(R.string.pref_llm_model_file_summary_unknown, displayName)
+            else -> "$displayName\n" + describeModelFile(llmModelVerdict ?: ModelFileCheck.Verdict.Unknown, short = true)
         }
     }
 
@@ -632,9 +636,15 @@ class SettingsFragment: PreferenceFragmentCompat () {
         updateLlmModelSummary(checking = true)
         lifecycleScope.launch {
             val checksum: String? = LlmBridge.modelChecksum(context)
+            val verdict: ModelFileCheck.Verdict = withContext(Dispatchers.IO) { LlmBridge.judgeModelFile(context, checksum) }
             if (!isAdded) return@launch
             llmModelChecksum = checksum
+            llmModelVerdict = verdict
             updateLlmModelSummary()
+            // a broken download is said right away, with the link to fetch it again
+            if (verdict is ModelFileCheck.Verdict.Damaged || verdict is ModelFileCheck.Verdict.Incomplete) {
+                showLlmDownloadDialog(describeModelFile(verdict, short = false))
+            }
         }
     }
 
@@ -658,10 +668,13 @@ class SettingsFragment: PreferenceFragmentCompat () {
             // 1. is the file what was published?
             val checksum: String? = LlmBridge.modelChecksum(context)
             val knownAs: String? = checksum?.let { LlmBridge.KNOWN_MODEL_CHECKSUMS[it] }
+            val verdict: ModelFileCheck.Verdict = withContext(Dispatchers.IO) { LlmBridge.judgeModelFile(context, checksum) }
+            val broken: Boolean = verdict is ModelFileCheck.Verdict.Damaged || verdict is ModelFileCheck.Verdict.Incomplete
             report.append(
                 when {
                     checksum == null -> getString(R.string.llm_trial_checksum_unreadable)
                     knownAs != null -> getString(R.string.llm_trial_checksum_known, checksum.take(16), knownAs)
+                    broken -> getString(R.string.llm_trial_checksum_unknown, checksum.take(16)) + "\n" + describeModelFile(verdict, short = false)
                     else -> getString(R.string.llm_trial_checksum_unknown, checksum.take(16))
                 }
             ).append("\n\n")
@@ -748,7 +761,8 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     ))
                 }
             } else {
-                report.append("\n").append(getString(R.string.llm_trial_computes_wrongly))
+                // a damaged download computes nonsense on every phone: say so instead of blaming the device
+                report.append("\n").append(getString(if (broken) R.string.llm_trial_file_damaged else R.string.llm_trial_computes_wrongly))
             }
 
             progress.dismiss()
@@ -854,17 +868,35 @@ class SettingsFragment: PreferenceFragmentCompat () {
     /* Where to get the recommended language model, with a button that opens the direct download link in the
        browser. [refusal] says first why a picked file was refused. The app itself never downloads anything:
        the file comes in only through the file picker. */
-    private fun showLlmDownloadDialog(refusal: Int?) {
+    private fun showLlmDownloadDialog(refusal: Int?) = showLlmDownloadDialog(refusal?.let { getString(it) })
+
+    private fun showLlmDownloadDialog(refusal: String?) {
+        if (!isAdded) return
         val message: String = getString(R.string.llm_download_message)
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (refusal != null) R.string.llm_refused_title else R.string.llm_download_title)
-            .setMessage(if (refusal != null) getString(refusal) + "\n\n" + message else message)
+            .setMessage(if (refusal != null) refusal + "\n\n" + message else message)
             .setPositiveButton(R.string.llm_download_button) { _, _ ->
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.llm_download_url)))
                 runCatching { startActivity(intent) }
             }
             .setNegativeButton(R.string.dialog_button_close, null)
             .show()
+    }
+
+
+    /* What the judged model file is, in words; short for the summary line */
+    private fun describeModelFile(verdict: ModelFileCheck.Verdict, short: Boolean): String {
+        val gigabyte = 1_000_000_000.0
+        fun gb(bytes: Long): String = String.format(Locale.getDefault(), "%.2f", bytes / gigabyte)
+        return when (verdict) {
+            is ModelFileCheck.Verdict.Ok -> getString(R.string.pref_llm_model_file_summary_known_short, verdict.model.label)
+            is ModelFileCheck.Verdict.Incomplete -> getString(
+                R.string.llm_file_incomplete, gb(verdict.bytes), gb(verdict.model.bytes), verdict.bytes, verdict.model.bytes
+            )
+            is ModelFileCheck.Verdict.Damaged -> getString(R.string.llm_file_damaged, verdict.model.fileName, verdict.model.bytes)
+            ModelFileCheck.Verdict.Unknown -> getString(R.string.pref_llm_model_file_summary_unknown_short)
+        }
     }
 
 

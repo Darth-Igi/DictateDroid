@@ -23,6 +23,7 @@ import io.github.darthigi.dictatedroid.llm.LlmStats
 import io.github.darthigi.dictatedroid.text.CoreSelection
 import io.github.darthigi.dictatedroid.text.GgufHeader
 import io.github.darthigi.dictatedroid.text.InstructionCache
+import io.github.darthigi.dictatedroid.text.ModelFileCheck
 import io.github.darthigi.dictatedroid.text.ModelMemory
 import io.github.darthigi.dictatedroid.text.Rewrite
 import io.github.darthigi.dictatedroid.text.RewriteRequest
@@ -319,9 +320,22 @@ object LlmBridge {
 
 
     /* Checksums of model files as published, to tell a damaged download from a computing problem */
-    val KNOWN_MODEL_CHECKSUMS: Map<String, String> = mapOf(
-        "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863" to "gemma-3-4b-it-Q4_K_M.gguf (ggml-org)"
+    val KNOWN_MODELS: List<ModelFileCheck.KnownModel> = listOf(
+        ModelFileCheck.KnownModel(
+            "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863", "gemma-3-4b-it-Q4_K_M.gguf", 2_489_757_856L,
+            "gemma-3-4b-it-Q4_K_M.gguf (ggml-org)"
+        )
     )
+    val KNOWN_MODEL_CHECKSUMS: Map<String, String> = KNOWN_MODELS.associate { it.checksum to it.label }
+
+
+    /* The selected file judged by name, size and checksum: damaged and incomplete downloads named as such */
+    fun judgeModelFile(context: Context, checksum: String?): ModelFileCheck.Verdict {
+        val storedUri: String = PreferencesHelper.loadLlmModelUri()
+        if (storedUri.isEmpty()) return ModelFileCheck.Verdict.Unknown
+        val bytes: Long? = modelSize(context, Uri.parse(storedUri))
+        return ModelFileCheck.judge(PreferencesHelper.loadLlmModelDisplayName(), bytes, checksum, KNOWN_MODELS)
+    }
 
 
     /* A sentence for each reason a writing mode can fall back to the verbatim text */
