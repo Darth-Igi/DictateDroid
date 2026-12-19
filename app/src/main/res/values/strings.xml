@@ -171,9 +171,10 @@
     <string name="input_view_rewriting">Rewriting…</string>
     <string name="input_view_mode_verbatim">Verbatim</string>
     <string name="input_view_mode_clean">Clean</string>
-    <string name="input_view_mode_calm">Calm</string>
+    <string name="input_view_mode_calm">Calm · Sie</string>
+    <string name="input_view_mode_calm_informal">Calm · du</string>
     <string name="input_view_mode_emoji">Emoji</string>
-    <string name="input_view_undo_rewrite">Put in word for word</string>
+    <string name="input_view_undo_hint">Tap “Word for word” to put back what you said</string>
     <string name="input_view_rewrite_failed">Inserted word for word: %1$s</string>
     <string name="descr_mode_switcher">Writing mode</string>
 

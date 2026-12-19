@@ -14,6 +14,8 @@
 
 package io.github.darthigi.dictatedroid
 
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -124,6 +126,7 @@ class VoiceInputService: InputMethodService () {
         WritingMode.VERBATIM -> R.string.input_view_mode_verbatim
         WritingMode.CLEAN -> R.string.input_view_mode_clean
         WritingMode.CALM -> R.string.input_view_mode_calm
+        WritingMode.CALM_INFORMAL -> R.string.input_view_mode_calm_informal
         WritingMode.EMOJI -> R.string.input_view_mode_emoji
     }
 
@@ -275,18 +278,23 @@ class VoiceInputService: InputMethodService () {
         }
         // push-to-talk: hold the mic to record, release to stop and hand the samples off
         // the chosen writing mode is kept across sessions
-        layoutHolder.modeSwitcher.addOnButtonCheckedListener { _, checkedId, isChecked ->
+        // two rows, one choice: a check in one row clears the other; unchecking the chosen button checks it again
+        val onModeChecked = MaterialButtonToggleGroup.OnButtonCheckedListener { _, checkedId, isChecked ->
+            if (updatingModeButtons) return@OnButtonCheckedListener
+            val mode: WritingMode = modeOfButton(checkedId)
             if (isChecked) {
-                val mode: WritingMode = when (checkedId) {
-                    layoutHolder.modeButtonClean.id -> WritingMode.CLEAN
-                    layoutHolder.modeButtonCalm.id -> WritingMode.CALM
-                    layoutHolder.modeButtonEmoji.id -> WritingMode.EMOJI
-                    else -> WritingMode.VERBATIM
+                if (mode == WritingMode.VERBATIM) {
+                    // word for word right after a rewrite: put back what was said
+                    if (undoInserted != null) undoRewrite()
                 }
                 PreferencesHelper.saveWritingMode(mode.rawValue)
+                showWritingMode(mode)
+            } else if (mode.rawValue == PreferencesHelper.loadWritingMode()) {
+                showWritingMode(mode)
             }
         }
-        layoutHolder.undoRewriteButton.setOnClickListener { undoRewrite() }
+        layoutHolder.modeRowVerbatim.addOnButtonCheckedListener(onModeChecked)
+        layoutHolder.modeSwitcher.addOnButtonCheckedListener(onModeChecked)
         layoutHolder.recordButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -484,17 +492,42 @@ class VoiceInputService: InputMethodService () {
     /* Shows the row of writing modes when they are on offer and marks the chosen one */
     private fun configureModeSwitcher() {
         val offered: Boolean = LlmBridge.isAvailable() && !isSensitiveField()
+        layoutHolder.modeRowVerbatim.visibility = if (offered) View.VISIBLE else View.GONE
         layoutHolder.modeSwitcher.visibility = if (offered) View.VISIBLE else View.GONE
         if (!offered) return
-        val chosen: WritingMode = WritingMode.entries.firstOrNull { it.rawValue == PreferencesHelper.loadWritingMode() } ?: WritingMode.VERBATIM
-        layoutHolder.modeSwitcher.check(
-            when (chosen) {
-                WritingMode.VERBATIM -> layoutHolder.modeButtonVerbatim.id
-                WritingMode.CLEAN -> layoutHolder.modeButtonClean.id
-                WritingMode.CALM -> layoutHolder.modeButtonCalm.id
-                WritingMode.EMOJI -> layoutHolder.modeButtonEmoji.id
+        showWritingMode(WritingMode.fromRawValue(PreferencesHelper.loadWritingMode()))
+    }
+
+
+    /* Set while the service itself checks mode buttons, so the listener does not take it for a tap */
+    private var updatingModeButtons: Boolean = false
+
+    private fun buttonOfMode(mode: WritingMode): MaterialButton = when (mode) {
+        WritingMode.VERBATIM -> layoutHolder.modeButtonVerbatim
+        WritingMode.CLEAN -> layoutHolder.modeButtonClean
+        WritingMode.CALM -> layoutHolder.modeButtonCalm
+        WritingMode.CALM_INFORMAL -> layoutHolder.modeButtonCalmInformal
+        WritingMode.EMOJI -> layoutHolder.modeButtonEmoji
+    }
+
+    private fun modeOfButton(id: Int): WritingMode =
+        WritingMode.entries.firstOrNull { buttonOfMode(it).id == id } ?: WritingMode.VERBATIM
+
+
+    /* Checks exactly the button of [mode] across both rows */
+    private fun showWritingMode(mode: WritingMode) {
+        updatingModeButtons = true
+        try {
+            if (mode == WritingMode.VERBATIM) {
+                layoutHolder.modeSwitcher.clearChecked()
+                layoutHolder.modeRowVerbatim.check(layoutHolder.modeButtonVerbatim.id)
+            } else {
+                layoutHolder.modeRowVerbatim.clearChecked()
+                layoutHolder.modeSwitcher.check(buttonOfMode(mode).id)
             }
-        )
+        } finally {
+            updatingModeButtons = false
+        }
     }
 
 
@@ -503,7 +536,6 @@ class VoiceInputService: InputMethodService () {
         if (inserted == verbatim) return
         undoInserted = inserted
         undoVerbatim = verbatim
-        if (::layoutHolder.isInitialized) layoutHolder.undoRewriteButton.visibility = View.VISIBLE
     }
 
 
@@ -511,7 +543,8 @@ class VoiceInputService: InputMethodService () {
     private fun clearUndo() {
         undoInserted = null
         undoVerbatim = null
-        if (::layoutHolder.isInitialized) layoutHolder.undoRewriteButton.visibility = View.GONE
+        // the hint on how to undo is void with the offer
+        if (::layoutHolder.isInitialized && layoutHolder.noSpeechText.text == getString(R.string.input_view_undo_hint)) hideNoSpeechFeedback()
     }
 
 
@@ -603,6 +636,8 @@ class VoiceInputService: InputMethodService () {
         // showBusyState(false) clears the shared indicator slot, so surface the hint only afterwards
         if (recognizedNothing) showNoSpeechFeedback()
         else rewriteHint?.let { hint -> showNoSpeechFeedback(hint, REWRITE_HINT_MILLIS) }
+            // a rewritten text: tell once how to get back what was said
+            ?: undoInserted?.let { showNoSpeechFeedback(getString(R.string.input_view_undo_hint), REWRITE_HINT_MILLIS) }
         rewriteHint = null
     }
 

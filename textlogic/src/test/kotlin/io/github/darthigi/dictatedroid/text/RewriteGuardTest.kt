@@ -128,6 +128,32 @@ class RewriteGuardTest {
     }
 
     @Test
+    fun aFormToFillInIsNoMessage() {
+        val transcript = "Der Handwerker war wieder nicht da."
+        val form = "Sehr geehrte/r Herr/Frau [Name des Handwerkers], ich bin enttäuscht, dass Sie nicht da waren."
+        assertEquals(RewriteProblem.PLACEHOLDER, Rewrite.result(form, transcript, fallback = transcript).problem)
+        // brackets the speaker dictated stay allowed
+        val dictated = "Bitte trag [dringend] in den Betreff ein."
+        assertEquals(null, Rewrite.result(dictated, dictated, fallback = dictated).problem)
+    }
+
+    @Test
+    fun theCalmModesSetTheAddressInsteadOfKeepingIt() {
+        val formal = Rewrite.request(WritingMode.CALM, "du bist zu spät")!!.system
+        val informal = Rewrite.request(WritingMode.CALM_INFORMAL, "Sie sind zu spät")!!.system
+        assertTrue(formal.contains(ModePrompts.formalAddressRule) && !formal.contains(ModePrompts.informalAddressRule))
+        assertTrue(informal.contains(ModePrompts.informalAddressRule) && !informal.contains(ModePrompts.formalAddressRule))
+        assertTrue(!formal.contains("Behalte die Anrede") && !informal.contains("Behalte die Anrede"))
+        // clean text and emojis keep the spoken address, word for word as before
+        assertTrue(Rewrite.request(WritingMode.CLEAN, "x")!!.system.contains(ModePrompts.spokenTranscriptRules))
+        assertTrue(Rewrite.request(WritingMode.EMOJI, "x")!!.system.contains(ModePrompts.spokenTranscriptRules))
+        assertTrue(ModePrompts.spokenTranscriptRules.contains("\n- Behalte die Anrede wie gesprochen: „du“ bleibt „du“, „Sie“ bleibt „Sie“.\n"))
+        // a choice stored by earlier versions ("calm") is the Sie variant
+        assertEquals(WritingMode.CALM, WritingMode.fromRawValue("calm"))
+        assertEquals(WritingMode.CALM_INFORMAL, WritingMode.fromRawValue("calm_du"))
+    }
+
+    @Test
     fun requestFramesTheTranscriptAndVerbatimNeedsNoModel() {
         assertNull(Rewrite.request(WritingMode.VERBATIM, "hallo"))
         val request = Rewrite.request(WritingMode.CLEAN, "hallo ⟦anna⟧", swissSpelling = true)!!

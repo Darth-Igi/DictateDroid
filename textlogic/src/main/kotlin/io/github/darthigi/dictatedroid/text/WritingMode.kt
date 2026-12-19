@@ -1,6 +1,6 @@
 /*
  * WritingMode.kt
- * The four modes of the keyboard and how a rewrite request for the language model is put
+ * The modes of the keyboard and how a rewrite request for the language model is put
  * together from the Blitztext building blocks (ModePrompts, RewriteGuard, SwissSpelling).
  */
 package io.github.darthigi.dictatedroid.text
@@ -12,8 +12,11 @@ enum class WritingMode(val rawValue: String) {
     /** Clean written text. */
     CLEAN("clean"),
 
-    /** Frustrated speech to a calm, effective message. */
+    /** Frustrated speech to a calm, effective message addressing the recipients with "Sie". */
     CALM("calm"),
+
+    /** The same addressing them with "du", in a lighter tone. */
+    CALM_INFORMAL("calm_du"),
 
     /** Text with fitting emojis. */
     EMOJI("emoji");
@@ -45,10 +48,15 @@ object Rewrite {
         val modeInstruction = when (mode) {
             WritingMode.VERBATIM -> return null
             WritingMode.CLEAN -> ModePrompts.textImprovement(TextImprovementSettings(customTerms = protectedTerms, tone = tone)) + "\n\n" + ModePrompts.cleanFillerRule
-            WritingMode.CALM -> ModePrompts.dampfAblassen(DampfAblassenSettings()) + ModePrompts.customTermsInstruction(protectedTerms)
+            WritingMode.CALM, WritingMode.CALM_INFORMAL -> ModePrompts.dampfAblassen(DampfAblassenSettings()) + ModePrompts.customTermsInstruction(protectedTerms)
             WritingMode.EMOJI -> ModePrompts.emoji(EmojiTextSettings(emojiDensity)) + ModePrompts.customTermsInstruction(protectedTerms)
         }
-        val instruction = modeInstruction + "\n\n" + ModePrompts.spokenTranscriptRules + "\n\n" + RewriteGuard.framingRule
+        val spokenRules: String = when (mode) {
+            WritingMode.CALM -> ModePrompts.spokenTranscriptRules(ModePrompts.formalAddressRule)
+            WritingMode.CALM_INFORMAL -> ModePrompts.spokenTranscriptRules(ModePrompts.informalAddressRule)
+            else -> ModePrompts.spokenTranscriptRules
+        }
+        val instruction = modeInstruction + "\n\n" + spokenRules + "\n\n" + RewriteGuard.framingRule
         return RewriteRequest(
             system = SwissSpelling.addingRules(instruction, swissSpelling),
             user = RewriteGuard.framed(transcript),
@@ -96,6 +104,9 @@ enum class RewriteProblem {
 
     /** The answer does not read as German or English text at all. */
     NOT_LANGUAGE,
+
+    /** The answer contains a placeholder to fill in ("[Name des Empfängers]") that was not dictated. */
+    PLACEHOLDER,
 }
 
 /**
@@ -122,8 +133,13 @@ object OutputSanity {
         if (scores.words >= MINIMUM_WORDS_TO_JUDGE && scores.german + scores.english < MINIMUM_KNOWN_WORD_SHARE) {
             return RewriteProblem.NOT_LANGUAGE
         }
+        // a form to fill in is no message: "Sehr geehrte/r Herr/Frau [Name des Empfängers]" (Gemma 3 4B, calm with "Sie")
+        val placeholders = placeholder.findAll(output).map { it.value }.filter { !transcript.contains(it) }
+        if (placeholders.any()) return RewriteProblem.PLACEHOLDER
         return null
     }
+
+    private val placeholder = Regex("""\[[^\[\]\n]{2,60}\]""")
 }
 
 /** [problem] is null when [text] is the model's edit; otherwise [text] is the fallback. */

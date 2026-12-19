@@ -92,8 +92,24 @@ object ModePrompts {
      */
     const val cleanFillerRule: String = "Entferne Füllwörter, die beim Sprechen entstehen und nichts zur Aussage beitragen, etwa „also“ am Satzanfang, „halt“, „eben“, „eigentlich“, „sozusagen“, „quasi“ und „irgendwie“. Lass alle anderen Wörter stehen. Diese Wörter bleiben immer: „ja“ oder „nein“ als Antwort, zum Beispiel „Ja, passt.“, und „also“ im Sinne von „deshalb“, zum Beispiel „Der Zug fällt aus, also komme ich später.“"
 
-    /** Appended to every AI step: how to read spoken input. */
-    const val spokenTranscriptRules: String = "Der Nutzer schickt dir ein gesprochenes Transkript.\n- Korrigiert sich der Sprecher beim Sprechen, übernimm nur die korrigierte Fassung. Das gilt auch für weiche Korrekturen. Beispiele: „am Mittwoch, nein, Donnerstag“ wird zu „am Donnerstag“, „drei, äh, vier Leute“ zu „vier Leute“.\n- Behalte die Anrede wie gesprochen: „du“ bleibt „du“, „Sie“ bleibt „Sie“.\n- Antworte ausschließlich mit dem fertigen Text, ohne Vorbemerkung."
+    /** How to read spoken input, in parts: the address rule differs per mode. */
+    private const val spokenIntro: String = "Der Nutzer schickt dir ein gesprochenes Transkript."
+    private const val selfCorrectionRule: String = "- Korrigiert sich der Sprecher beim Sprechen, übernimm nur die korrigierte Fassung. Das gilt auch für weiche Korrekturen. Beispiele: „am Mittwoch, nein, Donnerstag“ wird zu „am Donnerstag“, „drei, äh, vier Leute“ zu „vier Leute“."
+    private const val keepAddressRule: String = "- Behalte die Anrede wie gesprochen: „du“ bleibt „du“, „Sie“ bleibt „Sie“."
+    private const val answerOnlyRule: String = "- Antworte ausschließlich mit dem fertigen Text, ohne Vorbemerkung."
+
+    /** Appended to every AI step that keeps the address as spoken (clean text, emojis). */
+    const val spokenTranscriptRules: String = "$spokenIntro\n$selfCorrectionRule\n$keepAddressRule\n$answerOnlyRule"
+
+    /**
+     * DictateDroid's own address rules for the two calm modes (not from Blitztext): one turns the message
+     * to "Sie", the other to "du" with a lighter tone. They take the place of [keepAddressRule].
+     */
+    const val formalAddressRule: String = "- Behalte die Perspektive: „ich“ bleibt der Sprecher, und wer im Transkript nicht angesprochen wird, wird es auch in deiner Nachricht nicht. Duzt das Transkript jemanden, sieze diese Person (Sie, Ihnen, Ihr). Siezt es jemanden, bleibt es beim Sie."
+    const val informalAddressRule: String = "- Behalte die Perspektive: „ich“ bleibt der Sprecher, und wer im Transkript nicht angesprochen wird, wird es auch in deiner Nachricht nicht. Siezt das Transkript jemanden, duze diese Person (du, dich, dir, dein). Duzt es jemanden, bleibt es beim Du. Der Ton darf etwas lockerer sein, bleibt aber respektvoll."
+
+    /** The rules for spoken input with another address rule in place of keeping the spoken one. */
+    fun spokenTranscriptRules(addressRule: String): String = "$spokenIntro\n$selfCorrectionRule\n$addressRule\n$answerOnlyRule"
 
     /**
      * Added to the built-in modes, which edit what was said and never act on it. Without

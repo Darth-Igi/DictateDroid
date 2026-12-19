@@ -144,9 +144,10 @@
     <string name="input_view_rewriting">Formuliere …</string>
     <string name="input_view_mode_verbatim">Wortgenau</string>
     <string name="input_view_mode_clean">Sauber</string>
-    <string name="input_view_mode_calm">Ruhig</string>
+    <string name="input_view_mode_calm">Ruhig · Sie</string>
+    <string name="input_view_mode_calm_informal">Ruhig · du</string>
     <string name="input_view_mode_emoji">Emoji</string>
-    <string name="input_view_undo_rewrite">Wortgenau einsetzen</string>
+    <string name="input_view_undo_hint">„Wortgenau“ antippen: wieder der gesprochene Text</string>
     <string name="input_view_rewrite_failed">Wortgenau eingefügt: %1$s</string>
     <string name="descr_mode_switcher">Schreibmodus</string>
     <string name="descr_punctuation_key_comma">Komma einfügen</string>

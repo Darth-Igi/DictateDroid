@@ -108,18 +108,19 @@
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
     <!-- writing modes: what the language model makes of a dictation. Only shown when a language model is
-         selected, the processor can run it and the field is no password field. -->
+         selected, the processor can run it and the field is no password field. Two rows: word for word on top
+         (tapped after a rewrite it also puts back what was said), the modes of the language model below.
+         The service keeps exactly one button of both rows checked. -->
     <com.google.android.material.button.MaterialButtonToggleGroup
-        android:id="@+id/mode_switcher"
+        android:id="@+id/mode_row_verbatim"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:contentDescription="@string/descr_mode_switcher"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/language_switcher"
-        app:selectionRequired="true"
+        app:selectionRequired="false"
         app:singleSelection="true"
         tools:visibility="visible">
 
@@ -130,6 +131,22 @@
             android:layout_height="wrap_content"
             android:text="@string/input_view_mode_verbatim"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
+
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/mode_switcher"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:contentDescription="@string/descr_mode_switcher"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/mode_row_verbatim"
+        app:selectionRequired="false"
+        app:singleSelection="true"
+        tools:visibility="visible">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/mode_button_clean"
@@ -145,6 +162,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/input_view_mode_calm"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/mode_button_calm_informal"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/input_view_mode_calm_informal"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Xsmall" />
 
         <com.google.android.material.button.MaterialButton
@@ -255,26 +280,6 @@
         android:text="@string/input_view_no_speech"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurface"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@+id/status_spinner"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/status_spinner"
-        tools:visibility="gone" />
-
-    <!-- after a rewritten dictation: puts the word-for-word text in its place. Shares the status band. -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/undo_rewrite_button"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:minHeight="0dp"
-        android:paddingTop="0dp"
-        android:paddingBottom="0dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:text="@string/input_view_undo_rewrite"
-        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@+id/status_spinner"
         app:layout_constraintEnd_toEndOf="parent"

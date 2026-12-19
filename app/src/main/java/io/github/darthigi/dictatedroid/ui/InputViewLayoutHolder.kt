@@ -48,12 +48,13 @@ class InputViewLayoutHolder(context: Context) {
     val languageSwitcher: MaterialButtonToggleGroup
     val languageButtonOne: MaterialButton
     val languageButtonTwo: MaterialButton
+    val modeRowVerbatim: MaterialButtonToggleGroup
     val modeSwitcher: MaterialButtonToggleGroup
     val modeButtonVerbatim: MaterialButton
     val modeButtonClean: MaterialButton
     val modeButtonCalm: MaterialButton
+    val modeButtonCalmInformal: MaterialButton
     val modeButtonEmoji: MaterialButton
-    val undoRewriteButton: MaterialButton
     val statusGroup: Group
     val statusText: TextView
     val noSpeechText: TextView
@@ -80,12 +81,13 @@ class InputViewLayoutHolder(context: Context) {
         languageSwitcher = rootView.findViewById(R.id.language_switcher)
         languageButtonOne = rootView.findViewById(R.id.language_button_one)
         languageButtonTwo = rootView.findViewById(R.id.language_button_two)
+        modeRowVerbatim = rootView.findViewById(R.id.mode_row_verbatim)
         modeSwitcher = rootView.findViewById(R.id.mode_switcher)
         modeButtonVerbatim = rootView.findViewById(R.id.mode_button_verbatim)
         modeButtonClean = rootView.findViewById(R.id.mode_button_clean)
         modeButtonCalm = rootView.findViewById(R.id.mode_button_calm)
+        modeButtonCalmInformal = rootView.findViewById(R.id.mode_button_calm_informal)
         modeButtonEmoji = rootView.findViewById(R.id.mode_button_emoji)
-        undoRewriteButton = rootView.findViewById(R.id.undo_rewrite_button)
         statusGroup = rootView.findViewById(R.id.status_group)
         statusText = rootView.findViewById(R.id.status_text)
         noSpeechText = rootView.findViewById(R.id.no_speech_text)
