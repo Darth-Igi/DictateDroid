@@ -783,12 +783,15 @@ class SettingsFragment: PreferenceFragmentCompat () {
 
 
     /* One rewrite of the trial run with the time it took as a whole */
-    private data class TrialRun(val outcome: LlmBridge.Outcome, val totalMillis: Long)
+    /* input: the sentence after the text logic, as a real dictation reaches the model */
+    private data class TrialRun(val outcome: LlmBridge.Outcome, val totalMillis: Long, val input: String)
 
     private suspend fun trialRun(context: Context, sentence: String, tuning: LlmBridge.Tuning = LlmBridge.defaultTuning()): TrialRun {
+        // like a dictation: hesitation sounds, dictionary and times are handled before the model sees the text
+        val input: String = runCatching { TranscriptProcessor.process(sentence, null) }.getOrDefault(sentence).ifBlank { sentence }
         val start: Long = SystemClock.elapsedRealtime()
-        val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, sentence, fallback = sentence, swissSpelling = false, tuning = tuning)
-        return TrialRun(outcome, SystemClock.elapsedRealtime() - start)
+        val outcome: LlmBridge.Outcome = LlmBridge.rewrite(context, WritingMode.CLEAN, input, fallback = input, swissSpelling = false, tuning = tuning)
+        return TrialRun(outcome, SystemClock.elapsedRealtime() - start, input)
     }
 
 
@@ -799,6 +802,7 @@ class SettingsFragment: PreferenceFragmentCompat () {
         if (failure != null) return getString(R.string.llm_trial_failed, failureText(failure))
         val stats = run.outcome.stats
         return getString(R.string.llm_trial_input, sentence) + "\n" +
+            (if (run.input != sentence) getString(R.string.llm_trial_after_text_logic, run.input) + "\n" else "") +
             getString(R.string.llm_trial_output, run.outcome.text) + "\n" +
             getString(
                 R.string.llm_trial_numbers,

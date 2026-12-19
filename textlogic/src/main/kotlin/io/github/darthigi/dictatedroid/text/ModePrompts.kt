@@ -85,6 +85,13 @@ object ModePrompts {
         return instruction + "\n\nKontext aus dem Textfeld, zum Beispiel die Nachricht, auf die geantwortet wird:\n\"\"\"\n" + context + "\n\"\"\"\nNutze den Kontext nur zum Verständnis. Übernimm ihn nicht in deine Antwort und gib nur den neuen Text zurück."
     }
 
+    /**
+     * DictateDroid's own addition to "clean text" (not from Blitztext): spoken filler words go when they
+     * mean nothing. Hesitation sounds ("äh") are removed before by the text logic; words like "also"
+     * or "ja" only the model can judge, because they can carry meaning.
+     */
+    const val cleanFillerRule: String = "Entferne Füllwörter, die beim Sprechen entstehen und nichts zur Aussage beitragen, etwa „also“ am Satzanfang, „halt“, „eben“, „eigentlich“, „sozusagen“, „quasi“ und „irgendwie“. Lass alle anderen Wörter stehen. Diese Wörter bleiben immer: „ja“ oder „nein“ als Antwort, zum Beispiel „Ja, passt.“, und „also“ im Sinne von „deshalb“, zum Beispiel „Der Zug fällt aus, also komme ich später.“"
+
     /** Appended to every AI step: how to read spoken input. */
     const val spokenTranscriptRules: String = "Der Nutzer schickt dir ein gesprochenes Transkript.\n- Korrigiert sich der Sprecher beim Sprechen, übernimm nur die korrigierte Fassung. Das gilt auch für weiche Korrekturen. Beispiele: „am Mittwoch, nein, Donnerstag“ wird zu „am Donnerstag“, „drei, äh, vier Leute“ zu „vier Leute“.\n- Behalte die Anrede wie gesprochen: „du“ bleibt „du“, „Sie“ bleibt „Sie“.\n- Antworte ausschließlich mit dem fertigen Text, ohne Vorbemerkung."
 

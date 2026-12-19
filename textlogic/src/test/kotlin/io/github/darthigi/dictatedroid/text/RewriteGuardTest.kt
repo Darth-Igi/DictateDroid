@@ -119,6 +119,15 @@ class RewriteGuardTest {
     }
 
     @Test
+    fun onlyCleanTextRemovesSpokenFillerWords() {
+        assertTrue(Rewrite.request(WritingMode.CLEAN, "also hallo")!!.system.contains(ModePrompts.cleanFillerRule))
+        assertTrue(!Rewrite.request(WritingMode.CALM, "also hallo")!!.system.contains(ModePrompts.cleanFillerRule))
+        assertTrue(!Rewrite.request(WritingMode.EMOJI, "also hallo")!!.system.contains(ModePrompts.cleanFillerRule))
+        // a meaningful "ja" or "also" is named as such, so the model keeps it
+        assertTrue(ModePrompts.cleanFillerRule.contains("„ja“ oder „nein“ als Antwort"))
+    }
+
+    @Test
     fun requestFramesTheTranscriptAndVerbatimNeedsNoModel() {
         assertNull(Rewrite.request(WritingMode.VERBATIM, "hallo"))
         val request = Rewrite.request(WritingMode.CLEAN, "hallo ⟦anna⟧", swissSpelling = true)!!

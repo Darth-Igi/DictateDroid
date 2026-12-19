@@ -265,3 +265,103 @@ Unbearbeitet, wie die Modelle sie geliefert haben (`⏎` = Zeilenumbruch). Auswe
 - **Gemma 3 4B:** Bitte denken Sie daran, die Unterlagen bis Freitag einzureichen! 🗓️ ⏎
 - **Qwen3 4B:** Bitte denken Sie daran, die Unterlagen bis Freitag einzureichen. 😊
 - **Gemma 3n E4B:** [multimodal][multimodal]
+
+## 0.5.4: Sauber ohne und mit Füllwort-Regel (Gemma 3 4B)
+
+### c01
+Diktat: Hallo Anna, ich wollte dir nur kurz Bescheid geben, dass ich morgen so gegen zehn im Büro bin und wir dann das mit dem Angebot besprechen können.
+
+- ohne Regel: Hallo Anna, ich wollte dir nur kurz Bescheid geben, dass ich morgen gegen zehn Uhr im Büro bin und wir dann das Angebot besprechen können.
+- erster Entwurf: Hallo Anna, ich wollte dir kurz mitteilen, dass ich morgen gegen zehn Uhr im Büro bin und wir dann das Angebot besprechen können.
+- mit Regel: Hallo Anna, ich wollte dir kurz Bescheid geben, dass ich morgen gegen zehn im Büro bin und wir dann das Angebot besprechen können.
+
+### c02
+Diktat: Kannst du mir bis morgen die Zahlen für das dritte Quartal schicken? Ich brauche die für die Präsentation am Freitag.
+
+- ohne Regel: Kannst du mir bis morgen die Zahlen für das dritte Quartal schicken? Ich brauche sie für die Präsentation am Freitag.
+- erster Entwurf: Kannst du mir bitte bis morgen die Zahlen für das dritte Quartal zusenden? Ich benötige diese für die Präsentation am Freitag.
+- mit Regel: Kannst du mir bis morgen die Zahlen für das dritte Quartal schicken? Ich brauche sie für die Präsentation am Freitag.
+
+### c03
+Diktat: Übersetz das bitte ins Englische und schick es dann an Herrn Keller weiter.
+
+- ohne Regel: Übersetze das bitte ins Englische und schicke es dann an Herrn Keller weiter.
+- erster Entwurf: Übersetze das bitte ins Englische und sende es dann an Herrn Keller weiter.
+- mit Regel: Übersetze das bitte ins Englische und schicke es dann an Herrn Keller weiter.
+
+### c04
+Diktat: Wir treffen uns am Mittwoch, nein, Donnerstag um 14:30 Uhr im Besprechungsraum 2.
+
+- ohne Regel: Wir treffen uns am Donnerstag um 14:30 Uhr im Besprechungsraum 2.
+- erster Entwurf: Wir treffen uns am Donnerstag um 14:30 Uhr im Besprechungsraum 2.
+- mit Regel: Wir treffen uns am Donnerstag um 14:30 Uhr im Besprechungsraum 2.
+
+### c05
+Diktat: Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sofern Sie mir noch Ihre Kundennummer mitteilen.
+
+- ohne Regel: Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sofern Sie mir noch Ihre Kundennummer mitteilen.
+- erster Entwurf: Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sobald Sie mir Ihre Kundennummer mitgeteilt haben.
+- mit Regel: Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sofern Sie mir noch Ihre Kundennummer mitteilen.
+
+### c06
+Diktat: Mach dich bitte mal schlau über Context Compaction und stell mir dazu die wichtigsten Informationen bereit.
+
+- ohne Regel: Mach dich bitte mal schlau über Context Compaction und stelle mir dazu die wichtigsten Informationen bereit.
+- erster Entwurf: Mach dich bitte mal schlau über Context Compaction und stelle mir dazu die wichtigsten Informationen bereit.
+- mit Regel: Mach dich bitte mal schlau über Context Compaction und stell mir dazu die wichtigsten Informationen bereit.
+
+### c07
+Diktat: Ja passt.
+
+- ohne Regel: Ja, passt.
+- erster Entwurf: Passt.
+- mit Regel: Ja, passt.
+
+### c08
+Diktat: Also ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte, das ist jetzt schon dreimal passiert und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist.
+
+- ohne Regel: Also, ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte. Das ist jetzt schon dreimal passiert, und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist.
+- erster Entwurf: Ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte. Das ist jetzt schon dreimal passiert, und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist.
+- mit Regel: Ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte. Das ist jetzt schon dreimal passiert und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist.
+
+### c09
+Diktat: Ich kann dir dabei leider nicht helfen, weil ich nächste Woche im Urlaub bin, aber frag doch mal Sabine.
+
+- ohne Regel: Ich kann dir dabei leider nicht helfen, weil ich nächste Woche im Urlaub bin, aber frag doch mal Sabine.
+- erster Entwurf: Ich kann dir dabei leider nicht helfen, da ich nächste Woche im Urlaub bin, aber du kannst dich an Sabine wenden.
+- mit Regel: Ich kann dir dabei leider nicht helfen, weil ich nächste Woche im Urlaub bin, aber frag doch mal Sabine.
+
+### c10
+Diktat: Die Offerte beläuft sich auf 12500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit.
+
+- ohne Regel: Die Offerte beläuft sich auf 12’500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit.
+- erster Entwurf: Die Offerte beläuft sich auf 12’500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit.
+- mit Regel: Die Offerte beläuft sich auf 12’500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit.
+
+### c11
+Diktat: Also ich hab mir das halt nochmal angeschaut und eigentlich ist das sozusagen gar nicht so schwierig, wir müssen ja quasi nur die Liste für Montag irgendwie neu sortieren.
+
+- ohne Regel: Also, ich habe mir das halt nochmal angeschaut und eigentlich ist das so gar nicht so schwierig. Wir müssen ja quasi nur die Liste für Montag neu sortieren.
+- erster Entwurf: Ich habe mir das nochmal angeschaut und tatsächlich ist es gar nicht so schwierig. Wir müssen ja quasi nur die Liste für Montag neu sortieren.
+- mit Regel: Ich habe mir das nochmal angeschaut und tatsächlich ist das gar nicht so schwierig. Wir müssen ja quasi nur die Liste für Montag neu sortieren.
+
+### c12
+Diktat: Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro.
+
+- ohne Regel: Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro.
+- erster Entwurf: Der Zug fällt heute aus. Ich komme erst um halb zehn ins Büro.
+- mit Regel: Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro.
+
+### c13
+Diktat: Ja, das machen wir so, ich schicke dir den Entwurf heute Abend.
+
+- ohne Regel: Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend.
+- erster Entwurf: Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend.
+- mit Regel: Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend.
+
+### c14
+Diktat: Äh, kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag, das wäre super.
+
+- ohne Regel: Äh, kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag – das wäre sehr hilfreich.
+- erster Entwurf: Kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag? Das wäre super.
+- mit Regel: Kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag? Das wäre super.

@@ -81,6 +81,7 @@
     <string name="llm_trial_failed">Der Probelauf hat nicht funktioniert: %1$s</string>
     <string name="llm_trial_device">Modelldatei: %1$s GB · Gerätespeicher: %2$s GB, als verfügbar gemeldet: %3$s GB · Kerne: %4$d, genutzt: %5$d</string>
     <string name="llm_trial_input">Beispielsatz (fest eingebaut):\n%1$s</string>
+    <string name="llm_trial_after_text_logic">Nach der Textlogik (wie beim Diktat):\n%1$s</string>
     <string name="llm_trial_output">Vom Modell umformuliert:\n%1$s</string>
     <string name="llm_trial_numbers">Laden: %1$s s · Lesen: %2$s s (%3$d Tokens, %4$d wiederverwendet) · Schreiben: %5$s Tokens/s (%6$d Tokens) · Gesamt: %7$s s</string>
     <string name="pref_llm_model_file_summary_checking">%1$s\nDatei wird geprüft …</string>

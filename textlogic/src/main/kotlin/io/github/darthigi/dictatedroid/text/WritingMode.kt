@@ -44,7 +44,7 @@ object Rewrite {
     ): RewriteRequest? {
         val modeInstruction = when (mode) {
             WritingMode.VERBATIM -> return null
-            WritingMode.CLEAN -> ModePrompts.textImprovement(TextImprovementSettings(customTerms = protectedTerms, tone = tone))
+            WritingMode.CLEAN -> ModePrompts.textImprovement(TextImprovementSettings(customTerms = protectedTerms, tone = tone)) + "\n\n" + ModePrompts.cleanFillerRule
             WritingMode.CALM -> ModePrompts.dampfAblassen(DampfAblassenSettings()) + ModePrompts.customTermsInstruction(protectedTerms)
             WritingMode.EMOJI -> ModePrompts.emoji(EmojiTextSettings(emojiDensity)) + ModePrompts.customTermsInstruction(protectedTerms)
         }

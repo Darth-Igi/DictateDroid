@@ -99,6 +99,7 @@
     <string name="llm_trial_failed">The trial run did not work: %1$s</string>
     <string name="llm_trial_device">Model file: %1$s GB · Device memory: %2$s GB, reported available: %3$s GB · Cores: %4$d, used: %5$d</string>
     <string name="llm_trial_input">Sample sentence (built in):\n%1$s</string>
+    <string name="llm_trial_after_text_logic">After the text logic (as in a dictation):\n%1$s</string>
     <string name="llm_trial_output">Rewritten by the model:\n%1$s</string>
     <string name="llm_trial_numbers">Loading: %1$s s · Reading: %2$s s (%3$d tokens, %4$d reused) · Writing: %5$s tokens/s (%6$d tokens) · Total: %7$s s</string>
     <string name="pref_llm_model_file_summary_checking">%1$s\nChecking the file…</string>

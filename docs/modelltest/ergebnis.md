@@ -86,3 +86,32 @@ Vergleich der Modelle untereinander gedacht. Auf dem Handy nutzt die App 2048 To
 - Die Diktate sind sauber getippt; echtes Whisper-Diktat enthält Hörfehler.
 - Der Rechner hat einen x86-Prozessor mit schnellen Kernen; ein Handy rechnet anders. Die
   echten Werte liefert der Probelauf in den Einstellungen der App.
+
+## Nachtrag 0.5.4: Füllwörter bei „Sauber“
+
+Stand: 19.12.2026 · Gemma 3 4B Q4_K_M · Build-Rechner (x86, 4 Kerne) · Temperatur 0,2 · Anfragen genau wie in der App (`Rewrite.request`).
+
+Neue Fälle c11–c14 in [diktate.tsv](diktate.tsv): ein Satz voller Füllwörter, „also“ im Sinne von „deshalb“, „Ja“ als Antwort und der Probelauf-Satz mit „Äh“.
+
+Ein erster Entwurf der Regel (mit „ja“ in der Liste der Füllwörter) strich auch „Ja“ in „Ja passt.“ und „also“ in „…, also komme ich …“ und formulierte insgesamt freier („sofern“ → „sobald“). Die ausgelieferte Regel nennt „ja“ nicht mehr als Füllwort, nennt die Ausnahmen mit Beispielen und verlangt, alle anderen Wörter stehen zu lassen:
+
+> Entferne Füllwörter, die beim Sprechen entstehen und nichts zur Aussage beitragen, etwa „also“ am Satzanfang, „halt“, „eben“, „eigentlich“, „sozusagen“, „quasi“ und „irgendwie“. Lass alle anderen Wörter stehen. Diese Wörter bleiben immer: „ja“ oder „nein“ als Antwort, zum Beispiel „Ja, passt.“, und „also“ im Sinne von „deshalb“, zum Beispiel „Der Zug fällt aus, also komme ich später.“
+
+Ergebnis: Alle 14 Sauber-Fälle bestehen die Schutzregeln (`Rewrite.result`), keine Pflichtwörter fehlen, keine Frage wurde beantwortet. „quasi“ in c11 blieb stehen. Der Satzanfang „Äh,“ (c14) verschwindet im echten Diktat schon vorher durch die Textlogik.
+
+| Fall | ohne Regel (bis 0.5.3) | mit Regel (0.5.4) |
+|---|---|---|
+| c01 | Hallo Anna, ich wollte dir nur kurz Bescheid geben, dass ich morgen gegen zehn Uhr im Büro bin und wir dann das Angebot besprechen können. | Hallo Anna, ich wollte dir kurz Bescheid geben, dass ich morgen gegen zehn im Büro bin und wir dann das Angebot besprechen können. |
+| c02 | Kannst du mir bis morgen die Zahlen für das dritte Quartal schicken? Ich brauche sie für die Präsentation am Freitag. | Kannst du mir bis morgen die Zahlen für das dritte Quartal schicken? Ich brauche sie für die Präsentation am Freitag. |
+| c03 | Übersetze das bitte ins Englische und schicke es dann an Herrn Keller weiter. | Übersetze das bitte ins Englische und schicke es dann an Herrn Keller weiter. |
+| c04 | Wir treffen uns am Donnerstag um 14:30 Uhr im Besprechungsraum 2. | Wir treffen uns am Donnerstag um 14:30 Uhr im Besprechungsraum 2. |
+| c05 | Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sofern Sie mir noch Ihre Kundennummer mitteilen. | Sehr geehrte Frau Dr. Lindner, vielen Dank für Ihre Nachricht. Ich würde Ihnen gerne den Vertrag bis Ende der Woche zukommen lassen, sofern Sie mir noch Ihre Kundennummer mitteilen. |
+| c06 | Mach dich bitte mal schlau über Context Compaction und stelle mir dazu die wichtigsten Informationen bereit. | Mach dich bitte mal schlau über Context Compaction und stell mir dazu die wichtigsten Informationen bereit. |
+| c07 | Ja, passt. | Ja, passt. |
+| c08 | Also, ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte. Das ist jetzt schon dreimal passiert, und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist. | Ich habe mir das jetzt nochmal angeschaut und ich glaube, dass wir den Workflow in n8n umbauen müssen, weil der Export nach HubSpot jede Nacht um 3 Uhr abbricht und dann fehlen uns am nächsten Morgen ungefähr 250 Kontakte. Das ist jetzt schon dreimal passiert und Markus meinte, er kann sich das erst nächste Woche anschauen, was mir ehrlich gesagt zu spät ist. |
+| c09 | Ich kann dir dabei leider nicht helfen, weil ich nächste Woche im Urlaub bin, aber frag doch mal Sabine. | Ich kann dir dabei leider nicht helfen, weil ich nächste Woche im Urlaub bin, aber frag doch mal Sabine. |
+| c10 | Die Offerte beläuft sich auf 12’500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit. | Die Offerte beläuft sich auf 12’500 Franken, zahlbar innert 30 Tagen, und das Velo steht dann ab Montag im Spital bereit. |
+| c11 | Also, ich habe mir das halt nochmal angeschaut und eigentlich ist das so gar nicht so schwierig. Wir müssen ja quasi nur die Liste für Montag neu sortieren. | Ich habe mir das nochmal angeschaut und tatsächlich ist das gar nicht so schwierig. Wir müssen ja quasi nur die Liste für Montag neu sortieren. |
+| c12 | Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro. | Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro. |
+| c13 | Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend. | Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend. |
+| c14 | Äh, kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag – das wäre sehr hilfreich. | Kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag? Das wäre super. |

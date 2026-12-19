@@ -23,3 +23,7 @@ e03	emoji	Kannst du auf dem Heimweg noch Milch und Brot mitbringen?	Milch|Brot	d
 e04	emoji	Der Zug hat schon wieder 40 Minuten Verspätung, ich schaffe es nicht pünktlich zum Essen.	40	Zahl muss bleiben
 e05	emoji	Danke für gestern, das war ein richtig schöner Abend.		kurz
 e06	emoji	Bitte denken Sie daran, die Unterlagen bis Freitag einzureichen.	Freitag|Sie	förmlich: Sie bleibt
+c11	clean	Also ich hab mir das halt nochmal angeschaut und eigentlich ist das sozusagen gar nicht so schwierig, wir müssen ja quasi nur die Liste für Montag irgendwie neu sortieren.	Liste|Montag	voller Füllwörter: also, halt, eigentlich, sozusagen, ja, quasi, irgendwie müssen weg
+c12	clean	Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro.	also|halb zehn	„also“ heißt hier „deshalb“: muss bleiben
+c13	clean	Ja, das machen wir so, ich schicke dir den Entwurf heute Abend.	Ja|Entwurf	„Ja“ ist die Antwort: muss bleiben
+c14	clean	Äh, kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag, das wäre super.	Hamburg|Freitag	Probelauf-Satz: „Äh“ muss weg, Frage nicht beantworten
