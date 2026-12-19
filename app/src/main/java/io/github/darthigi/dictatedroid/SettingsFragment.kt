@@ -52,6 +52,7 @@ import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.text.DictionaryText
 import io.github.darthigi.dictatedroid.text.GermanVariant
+import io.github.darthigi.dictatedroid.text.GgufHeader
 import io.github.darthigi.dictatedroid.text.WritingMode
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -355,7 +356,12 @@ class SettingsFragment: PreferenceFragmentCompat () {
             )
             setIcon(R.drawable.ic_dialog_24)
             isPersistent = false
-            isSelectable = false
+            // tapping offers the download link — opened in the browser; the app itself never downloads
+            isSelectable = LlmNative.isSupportedCpu()
+            setOnPreferenceClickListener {
+                showLlmDownloadDialog(null)
+                true
+            }
         }
         writingCategory.addPreference(llmInfo)
 
@@ -566,10 +572,10 @@ class SettingsFragment: PreferenceFragmentCompat () {
     private fun onLlmModelPicked(uri: Uri) {
         val context = requireContext().applicationContext
         Thread {
-            val valid: Boolean = LlmBridge.isGguf(context, uri)
+            val kind: GgufHeader.Kind? = LlmBridge.checkGguf(context, uri)
             mainHandler.post {
                 if (!isAdded) return@post
-                if (valid) {
+                if (kind == GgufHeader.Kind.GGUF) {
                     val resolver = requireContext().contentResolver
                     // release the previous model's persistable grant so it does not leak (SAF caps persisted grants)
                     val previousUri: String = PreferencesHelper.loadLlmModelUri()
@@ -582,7 +588,14 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     LlmBridge.forgetInstructions(requireContext())
                     checkLlmModelFile()
                 } else {
-                    Toast.makeText(context, R.string.toast_llm_model_invalid, Toast.LENGTH_SHORT).show()
+                    showLlmDownloadDialog(
+                        when (kind) {
+                            null -> R.string.llm_refused_unreadable
+                            GgufHeader.Kind.WEB_PAGE -> R.string.llm_refused_web_page
+                            GgufHeader.Kind.SPEECH_MODEL -> R.string.llm_refused_speech_model
+                            else -> R.string.toast_llm_model_invalid
+                        }
+                    )
                 }
                 updateLlmModelSummary()
             }
@@ -832,6 +845,23 @@ class SettingsFragment: PreferenceFragmentCompat () {
             .setNeutralButton(R.string.last_error_delete_button) { _, _ ->
                 CrashLogHelper.clear()
                 preference.isVisible = false
+            }
+            .setNegativeButton(R.string.dialog_button_close, null)
+            .show()
+    }
+
+
+    /* Where to get the recommended language model, with a button that opens the direct download link in the
+       browser. [refusal] says first why a picked file was refused. The app itself never downloads anything:
+       the file comes in only through the file picker. */
+    private fun showLlmDownloadDialog(refusal: Int?) {
+        val message: String = getString(R.string.llm_download_message)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (refusal != null) R.string.llm_refused_title else R.string.llm_download_title)
+            .setMessage(if (refusal != null) getString(refusal) + "\n\n" + message else message)
+            .setPositiveButton(R.string.llm_download_button) { _, _ ->
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.llm_download_url)))
+                runCatching { startActivity(intent) }
             }
             .setNegativeButton(R.string.dialog_button_close, null)
             .show()

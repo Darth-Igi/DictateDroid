@@ -21,6 +21,7 @@ import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.llm.LlmStats
 import io.github.darthigi.dictatedroid.text.CoreSelection
+import io.github.darthigi.dictatedroid.text.GgufHeader
 import io.github.darthigi.dictatedroid.text.InstructionCache
 import io.github.darthigi.dictatedroid.text.ModelMemory
 import io.github.darthigi.dictatedroid.text.Rewrite
@@ -68,7 +69,6 @@ object LlmBridge {
     private val TAG: String = LlmBridge::class.java.simpleName
 
     /* GGUF files start with the ASCII bytes "GGUF" */
-    private val GGUF_MAGIC: ByteArray = byteArrayOf(0x47, 0x47, 0x55, 0x46)
 
     /* Tokens the model may look at: instruction (about 500) + a 30-second dictation + the answer */
     private const val CONTEXT_TOKENS: Int = 2048
@@ -367,22 +367,27 @@ object LlmBridge {
 
 
     /* True when the file starts with the GGUF magic — blocking I/O */
-    fun isGguf(context: Context, uri: Uri): Boolean {
+    /* What a picked file is (language model, saved web page, speech model, …); null when it cannot be opened,
+       e.g. while the browser is still downloading it — blocking I/O */
+    fun checkGguf(context: Context, uri: Uri): GgufHeader.Kind? {
         return try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                val header = ByteArray(4)
+                val header = ByteArray(GgufHeader.LENGTH)
                 var offset = 0
                 while (offset < header.size) {
                     val count: Int = stream.read(header, offset, header.size - offset)
                     if (count < 0) break
                     offset += count
                 }
-                offset == header.size && header.contentEquals(GGUF_MAGIC)
-            } ?: false
+                GgufHeader.classify(header.copyOf(offset))
+            }
         } catch (exception: Exception) {
-            false
+            null
         }
     }
+
+
+    fun isGguf(context: Context, uri: Uri): Boolean = checkGguf(context, uri) == GgufHeader.Kind.GGUF
 
 
     /* Size of the model file in bytes, or null when it cannot be opened — blocking I/O */

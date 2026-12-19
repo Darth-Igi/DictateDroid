@@ -80,9 +80,17 @@
     <string name="pref_llm_model_file_title">Language model (GGUF)</string>
     <string name="pref_llm_model_file_summary_none">No language model selected</string>
     <string name="toast_llm_model_invalid">That file isn\'t a GGUF language model.</string>
+    <string name="llm_download_url" translatable="false">https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf</string>
+    <string name="llm_download_title">Download the language model</string>
+    <string name="llm_refused_title">File not accepted</string>
+    <string name="llm_download_message">Recommended: Gemma 3 4B, file gemma-3-4b-it-Q4_K_M.gguf (2.5 GB) from the Hugging Face repository ggml-org/gemma-3-4b-it-GGUF.\n\nThe button opens the direct download in your browser; DictateDroid itself never loads anything from the network. Wait until the download has finished, then choose the file above under “Language model (GGUF)”.</string>
+    <string name="llm_download_button">Download (browser)</string>
+    <string name="llm_refused_web_page">This is a saved web page, not the model. That happens when the page of the file is saved instead of the file itself. Use the direct download below.</string>
+    <string name="llm_refused_unreadable">The file cannot be opened. Is it still downloading? Wait until the download has finished and choose it again.</string>
+    <string name="llm_refused_speech_model">This is a speech recognition model. Choose it in the Model section under “Model file”.</string>
     <string name="pref_llm_info_title">Which model fits?</string>
-    <string name="pref_llm_info_summary_large">This device has about %1$s GB of memory: the recommended model should fit: Gemma 3 4B, file gemma-3-4b-it-Q4_K_M.gguf (2.5 GB). You download it yourself; the app never loads anything from the network. Then use the trial run below.</string>
-    <string name="pref_llm_info_summary_small">This device has about %1$s GB of memory: recommended is Gemma 3 4B (gemma-3-4b-it-Q4_K_M.gguf, 2.5 GB). Whether it runs well here shows the trial run below. The small models tested so far change the meaning of texts and are not recommended.</string>
+    <string name="pref_llm_info_summary_large">This device has about %1$s GB of memory: the recommended model should fit: Gemma 3 4B, file gemma-3-4b-it-Q4_K_M.gguf (2.5 GB). You download it yourself; the app never loads anything from the network. Then use the trial run below. Tap for the download link.</string>
+    <string name="pref_llm_info_summary_small">This device has about %1$s GB of memory: recommended is Gemma 3 4B (gemma-3-4b-it-Q4_K_M.gguf, 2.5 GB). Whether it runs well here shows the trial run below. The small models tested so far change the meaning of texts and are not recommended. Tap for the download link.</string>
     <string name="pref_llm_info_summary_unsupported">The processor of this device (%1$s GB of memory) lacks instructions the language model needs. Writing modes are not available here; dictation works as usual.</string>
     <string name="pref_llm_trial_title">Trial run</string>
     <string name="pref_llm_trial_summary">Rewrites a built-in sample sentence and shows how long this device takes. Nothing to speak.</string>
