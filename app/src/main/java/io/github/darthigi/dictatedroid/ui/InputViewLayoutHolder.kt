@@ -53,7 +53,6 @@ class InputViewLayoutHolder(context: Context) {
     val modeButtonVerbatim: MaterialButton
     val modeButtonClean: MaterialButton
     val modeButtonCalm: MaterialButton
-    val modeButtonCalmInformal: MaterialButton
     val modeButtonEmoji: MaterialButton
     val statusGroup: Group
     val statusText: TextView
@@ -86,7 +85,6 @@ class InputViewLayoutHolder(context: Context) {
         modeButtonVerbatim = rootView.findViewById(R.id.mode_button_verbatim)
         modeButtonClean = rootView.findViewById(R.id.mode_button_clean)
         modeButtonCalm = rootView.findViewById(R.id.mode_button_calm)
-        modeButtonCalmInformal = rootView.findViewById(R.id.mode_button_calm_informal)
         modeButtonEmoji = rootView.findViewById(R.id.mode_button_emoji)
         statusGroup = rootView.findViewById(R.id.status_group)
         statusText = rootView.findViewById(R.id.status_text)

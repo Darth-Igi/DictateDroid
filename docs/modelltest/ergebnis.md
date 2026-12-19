@@ -115,3 +115,44 @@ Ergebnis: Alle 14 Sauber-Fälle bestehen die Schutzregeln (`Rewrite.result`), ke
 | c12 | Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro. | Der Zug fällt heute aus, also komme ich erst um halb zehn ins Büro. |
 | c13 | Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend. | Ja, das machen wir so. Ich schicke dir den Entwurf heute Abend. |
 | c14 | Äh, kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag – das wäre sehr hilfreich. | Kannst du mir bitte noch die Unterlagen für Hamburg schicken, also die für das Treffen am Freitag? Das wäre super. |
+
+## Nachtrag 0.6.0: „Ruhig“ mit Sie und mit du – verworfen
+
+Stand: 19.12.2026 · Gemma 3 4B Q4_K_M · Build-Rechner · Temperatur 0,2 · zehn Ruhig-Fälle
+k01–k10 (neu: k09 geduzt, k10 gesiezt), jeder mit Ziel Sie und mit Ziel du. Alle Ausgaben stehen
+in [ausgaben.md](ausgaben.md).
+
+Gewünscht waren zwei Knöpfe „Ruhig · Sie“ und „Ruhig · du“. Das ausgelieferte „Ruhig“ (Regel
+„Behalte die Anrede wie gesprochen“) liefert gute Nachrichten. Sobald die Anweisung aber eine
+Anrede vorschreibt, kippt Gemma 3 4B:
+
+- **In einem Schritt** (sechs Formulierungen: Regel im Systemtext, „kein Brief, keine
+  Platzhalter“, Wortersatz mit Beispielen, „Behalte die Perspektive“, Anrede im Nutzertext,
+  „ohne Briefanrede“ mit Beispiel):
+  - Mit Ziel Sie entstehen Briefe mit Lücken, etwa „Sehr geehrte/r Herr/Frau [Name des
+    Handwerkers], … Mit freundlichen Grüßen, [Ihr Name]“.
+  - Das Modell erfindet Namen („Frau Müller“) oder dreht die Perspektive: „Tom, ich bin
+    enttäuscht“ wird zu „Sehr geehrte/r Tom, ich möchte Sie bitten …“.
+  - Mit Ziel du bleiben Herr Brandt und Frau Albrecht in den meisten Versuchen beim Sie.
+  - Je ausführlicher die Regel, desto schlechter das Ergebnis.
+- **In zwei Schritten** (erst das ausgelieferte „Ruhig“, dann nur die Anrede umstellen; Vorschlag
+  des Nutzers):
+  - Gezählt sind nur Nachrichten, die wirklich umgestellt werden müssen. Ziel Sie klappt in 2 von
+    4 Fällen, Ziel du in 4 von 5.
+  - Der typische Fehler: Das Modell stellt auch den Schreiber um. Aus „es gefährdet meine
+    Sicherheit“ wird „… Ihre Sicherheit“, aus „Tom, ich bin enttäuscht“ wird „Tom, Sie sind
+    enttäuscht“.
+  - Ein ausdrücklicher Satz „ich/mein bleibt“ machte es schlimmer: „Sie möchten Sie darauf
+    aufmerksam machen …“.
+  - Eine Prüfung hätte solche Fehler erkennen können. Dann wäre aber jedes zweite Sie-Diktat
+    ohne Umstellung geblieben, bei 5–8 s mehr Wartezeit.
+
+**Entscheidung:** „Ruhig“ bleibt ein Knopf, und das Diktat bestimmt die Anrede. Wer siezen will,
+diktiert mit „Sie“.
+
+Zusätzlich schützt jetzt eine Prüfung gegen Platzhalter (`RewriteProblem.PLACEHOLDER`): Enthält
+eine Antwort eckige Klammern, die nicht diktiert wurden, wie „[Name]“, wird der wortgenaue Text
+eingefügt.
+
+Ein größeres oder neueres Modell kann den Versuch wiederholen. Die Fälle k01–k10 und das Skript
+sind dafür da.

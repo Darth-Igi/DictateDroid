@@ -12,11 +12,8 @@ enum class WritingMode(val rawValue: String) {
     /** Clean written text. */
     CLEAN("clean"),
 
-    /** Frustrated speech to a calm, effective message addressing the recipients with "Sie". */
+    /** Frustrated speech to a calm, effective message; the dictation decides "du" or "Sie". */
     CALM("calm"),
-
-    /** The same addressing them with "du", in a lighter tone. */
-    CALM_INFORMAL("calm_du"),
 
     /** Text with fitting emojis. */
     EMOJI("emoji");
@@ -48,15 +45,10 @@ object Rewrite {
         val modeInstruction = when (mode) {
             WritingMode.VERBATIM -> return null
             WritingMode.CLEAN -> ModePrompts.textImprovement(TextImprovementSettings(customTerms = protectedTerms, tone = tone)) + "\n\n" + ModePrompts.cleanFillerRule
-            WritingMode.CALM, WritingMode.CALM_INFORMAL -> ModePrompts.dampfAblassen(DampfAblassenSettings()) + ModePrompts.customTermsInstruction(protectedTerms)
+            WritingMode.CALM -> ModePrompts.dampfAblassen(DampfAblassenSettings()) + ModePrompts.customTermsInstruction(protectedTerms)
             WritingMode.EMOJI -> ModePrompts.emoji(EmojiTextSettings(emojiDensity)) + ModePrompts.customTermsInstruction(protectedTerms)
         }
-        val spokenRules: String = when (mode) {
-            WritingMode.CALM -> ModePrompts.spokenTranscriptRules(ModePrompts.formalAddressRule)
-            WritingMode.CALM_INFORMAL -> ModePrompts.spokenTranscriptRules(ModePrompts.informalAddressRule)
-            else -> ModePrompts.spokenTranscriptRules
-        }
-        val instruction = modeInstruction + "\n\n" + spokenRules + "\n\n" + RewriteGuard.framingRule
+        val instruction = modeInstruction + "\n\n" + ModePrompts.spokenTranscriptRules + "\n\n" + RewriteGuard.framingRule
         return RewriteRequest(
             system = SwissSpelling.addingRules(instruction, swissSpelling),
             user = RewriteGuard.framed(transcript),
@@ -133,7 +125,7 @@ object OutputSanity {
         if (scores.words >= MINIMUM_WORDS_TO_JUDGE && scores.german + scores.english < MINIMUM_KNOWN_WORD_SHARE) {
             return RewriteProblem.NOT_LANGUAGE
         }
-        // a form to fill in is no message: "Sehr geehrte/r Herr/Frau [Name des Empfängers]" (Gemma 3 4B, calm with "Sie")
+        // a form to fill in is no message: "Sehr geehrte/r Herr/Frau [Name des Empfängers]" (Gemma 3 4B, calm with an address rule)
         val placeholders = placeholder.findAll(output).map { it.value }.filter { !transcript.contains(it) }
         if (placeholders.any()) return RewriteProblem.PLACEHOLDER
         return null

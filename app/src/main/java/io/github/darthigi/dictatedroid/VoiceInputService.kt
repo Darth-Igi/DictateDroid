@@ -126,7 +126,6 @@ class VoiceInputService: InputMethodService () {
         WritingMode.VERBATIM -> R.string.input_view_mode_verbatim
         WritingMode.CLEAN -> R.string.input_view_mode_clean
         WritingMode.CALM -> R.string.input_view_mode_calm
-        WritingMode.CALM_INFORMAL -> R.string.input_view_mode_calm_informal
         WritingMode.EMOJI -> R.string.input_view_mode_emoji
     }
 
@@ -153,6 +152,9 @@ class VoiceInputService: InputMethodService () {
 
     /* True while a transcription is running; the mic is disabled for its duration */
     private var transcribing: Boolean = false
+
+    /* Set while the recording indicator shows (push-to-talk held) */
+    private var recordingShown: Boolean = false
 
     /* The punctuation popup's keys in row order; refreshed with the input view */
     private var punctuationKeys: List<TextView> = emptyList()
@@ -496,6 +498,7 @@ class VoiceInputService: InputMethodService () {
         layoutHolder.modeSwitcher.visibility = if (offered) View.VISIBLE else View.GONE
         if (!offered) return
         showWritingMode(WritingMode.fromRawValue(PreferencesHelper.loadWritingMode()))
+        applyModeButtonState()
     }
 
 
@@ -506,7 +509,6 @@ class VoiceInputService: InputMethodService () {
         WritingMode.VERBATIM -> layoutHolder.modeButtonVerbatim
         WritingMode.CLEAN -> layoutHolder.modeButtonClean
         WritingMode.CALM -> layoutHolder.modeButtonCalm
-        WritingMode.CALM_INFORMAL -> layoutHolder.modeButtonCalmInformal
         WritingMode.EMOJI -> layoutHolder.modeButtonEmoji
     }
 
@@ -813,7 +815,9 @@ class VoiceInputService: InputMethodService () {
     /* Shows or hides the recording indicator on the panel */
     private fun showRecordingState(recording: Boolean) {
         if (!::layoutHolder.isInitialized) return
+        recordingShown = recording
         layoutHolder.statusGroup.visibility = if (recording) View.VISIBLE else View.INVISIBLE
+        applyModeButtonState()
     }
 
 
@@ -830,6 +834,17 @@ class VoiceInputService: InputMethodService () {
             layoutHolder.statusText.text = ""
         }
         applyRecordButtonState()
+        applyModeButtonState()
+    }
+
+
+    /* Locks the writing-mode buttons during a dictation (recording, recognition, rewriting): a mode chosen
+       halfway would not apply to it, and they show greyed out. Otherwise every mode can be tapped */
+    private fun applyModeButtonState() {
+        if (!::layoutHolder.isInitialized) return
+        val enabled: Boolean = !recordingShown && !transcribing
+        listOf(layoutHolder.modeButtonVerbatim, layoutHolder.modeButtonClean, layoutHolder.modeButtonCalm, layoutHolder.modeButtonEmoji)
+            .forEach { it.isEnabled = enabled }
     }
 
 

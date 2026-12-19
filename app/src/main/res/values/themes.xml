@@ -7,6 +7,14 @@
 
     </style>
 
+    <!-- Writing-mode buttons in three looks: chosen (filled), tappable (primary colour), locked during a dictation (grey) -->
+    <style name="Widget.DictateDroid.ModeButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="backgroundTint">@color/mode_button_background</item>
+        <item name="strokeColor">@color/mode_button_stroke</item>
+        <item name="android:textColor">@color/mode_button_content</item>
+        <item name="iconTint">@color/mode_button_content</item>
+    </style>
+
     <!-- Base application theme -->
     <style name="AppTheme.Base" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <!-- theme created via https://material-foundation.github.io/material-theme-builder/ -->

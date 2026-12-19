@@ -31,7 +31,6 @@ class ModelBenchTest {
     private fun mode(name: String): WritingMode = when (name) {
         "clean" -> WritingMode.CLEAN
         "calm" -> WritingMode.CALM
-        "calm_du" -> WritingMode.CALM_INFORMAL
         "emoji" -> WritingMode.EMOJI
         else -> error("unknown mode $name")
     }

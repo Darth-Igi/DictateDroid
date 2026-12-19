@@ -55,9 +55,11 @@ App prüft die Datei beim Auswählen anhand ihrer Prüfsumme; ein beschädigter 
 sonst Zeichensalat. Der Probelauf misst, wie lange das Gerät für ein erstes und ein zweites
 Diktat braucht.
 
-Ist ein Sprachmodell ausgewählt, zeigt die Tastatur vier Knöpfe: **Wortgenau · Sauber · Ruhig ·
-Emoji**. Der umformulierte Text wird direkt eingefügt; **Wortgenau einsetzen** tauscht ihn
-gegen das Gesagte. Schlägt der Schreibschritt fehl, wird immer der wortgenaue Text eingefügt.
+Ist ein Sprachmodell ausgewählt, zeigt die Tastatur die Modi in zwei Reihen: oben **Wortgenau**,
+darunter **Sauber · Ruhig · Emoji**. Der gewählte Modus ist gefüllt, antippbare Modi sind farbig,
+während eines Diktats sind alle grau. Der umformulierte Text wird direkt eingefügt; **Wortgenau**
+direkt danach angetippt tauscht ihn gegen das Gesagte. Schlägt der Schreibschritt fehl, wird
+immer der wortgenaue Text eingefügt. Bei „Ruhig“ bestimmt das Diktat, ob geduzt oder gesiezt wird.
 
 ## Aus dem Quelltext bauen
 
@@ -89,7 +91,9 @@ nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
    schnelle Rechenbefehle je nach Prozessor: [Messung](docs/spracherkennung/messung.md)
 6. ✅ Schreibmodi schneller: die gelesene Anweisung bleibt als Datei im Cache der App:
    [Messung](docs/modelltest/tempo.md)
-7. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), verschlüsselter Verlauf, eigene Modi, Audiodateien
+7. ✅ Modi in zwei Reihen, „Wortgenau“ setzt ein Umschreiben zurück. „Ruhig“ mit wählbarem
+   Sie/du wurde geprüft und verworfen: [Messung](docs/modelltest/ergebnis.md)
+8. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), verschlüsselter Verlauf, eigene Modi, Audiodateien
 
 ## Herkunft und Lizenz
 
