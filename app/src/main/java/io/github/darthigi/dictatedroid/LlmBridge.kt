@@ -297,8 +297,8 @@ object LlmBridge {
        seconds for a file of a few gigabytes, so the result is kept until another file is selected. */
     suspend fun modelChecksum(context: Context): String? = withContext(Dispatchers.IO) {
         val storedUri: String = PreferencesHelper.loadLlmModelUri()
-        val size: Long = modelSize(context.applicationContext, Uri.parse(storedUri)) ?: return@withContext null
-        PreferencesHelper.loadLlmModelChecksum(storedUri, size)?.let { return@withContext it }
+        val identity: String = modelIdentity(context.applicationContext, Uri.parse(storedUri)) ?: return@withContext null
+        PreferencesHelper.loadLlmModelChecksum(storedUri, identity)?.let { return@withContext it }
         try {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             context.applicationContext.contentResolver.openInputStream(Uri.parse(storedUri))?.use { stream ->
@@ -311,7 +311,7 @@ object LlmBridge {
             } ?: return@withContext null
             val checksum: String = digest.digest().joinToString("") { "%02x".format(it) }
             // only if the same file is still selected
-            if (PreferencesHelper.loadLlmModelUri() == storedUri) PreferencesHelper.saveLlmModelChecksum(storedUri, size, checksum)
+            if (PreferencesHelper.loadLlmModelUri() == storedUri) PreferencesHelper.saveLlmModelChecksum(storedUri, identity, checksum)
             checksum
         } catch (exception: Exception) {
             null
@@ -405,6 +405,21 @@ object LlmBridge {
 
 
     /* Size of the model file in bytes, or null when it cannot be opened — blocking I/O */
+    /* Size and modification time of the model file: a new download under the same name (same URI, often the
+       same size) is another file and gets its own checksum — 0.5.2 showed the checksum of a damaged earlier
+       download for a good new one. Null when the file cannot be opened. */
+    fun modelIdentity(context: Context, uri: Uri): String? {
+        return try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                val stat = android.system.Os.fstat(descriptor.fileDescriptor)
+                if (stat.st_size > 0) "${stat.st_size} ${stat.st_mtime}" else null
+            }
+        } catch (exception: Exception) {
+            null
+        }
+    }
+
+
     fun modelSize(context: Context, uri: Uri): Long? {
         return try {
             context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor -> descriptor.statSize.takeIf { it > 0 } }
@@ -436,8 +451,8 @@ object LlmBridge {
        (it is computed when the file is selected in the settings) */
     private fun instructionFile(context: Context, system: String): File? {
         val storedUri: String = PreferencesHelper.loadLlmModelUri()
-        val size: Long = modelSize(context, Uri.parse(storedUri)) ?: return null
-        val checksum: String = PreferencesHelper.loadLlmModelChecksum(storedUri, size) ?: return null
+        val identity: String = modelIdentity(context, Uri.parse(storedUri)) ?: return null
+        val checksum: String = PreferencesHelper.loadLlmModelChecksum(storedUri, identity) ?: return null
         return File(File(context.cacheDir, INSTRUCTION_DIRECTORY), InstructionCache.fileName(checksum, system))
     }
 

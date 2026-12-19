@@ -591,6 +591,8 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     PreferencesHelper.saveLlmModel(uri.toString(), queryDisplayName(uri) ?: uri.lastPathSegment.orEmpty())
                     // the read instructions belong to the previous model file
                     LlmBridge.forgetInstructions(requireContext())
+                    // picking a file again always checks it anew, also when name and size are unchanged
+                    PreferencesHelper.forgetLlmModelChecksum()
                     checkLlmModelFile()
                 } else {
                     showLlmDownloadDialog(
