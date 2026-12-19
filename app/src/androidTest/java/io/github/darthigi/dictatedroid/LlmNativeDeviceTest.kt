@@ -166,6 +166,34 @@ class LlmNativeDeviceTest {
     }
 
     @Test(timeout = 120_000)
+    fun anotherInstructionComesBackFromItsFile() {
+        // switching writing modes: the model holds instruction B and gets A back from its file
+        val file = modelFile()
+        assertTrue(LlmNative.ensureLibrary())
+        val first = "You tell short stories about animals and children who play in the garden."
+        val second = "You write one sentence about the sea."
+        val state = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "instruction-switch.state")
+        state.delete()
+        val expected: String? = load(file).let { fresh ->
+            try { LlmNative.generate(fresh, first, "Story: The little dog", 12, 0.0f) } finally { LlmNative.release(fresh) }
+        }
+        val handle = load(file)
+        assertNotEquals(0L, handle)
+        try {
+            assertEquals("", LlmNative.generate(handle, first, "Story:", 0, 0.0f))
+            assertTrue(LlmNative.savePrefix(handle, first, "Story:", state.path))
+            assertNotNull(LlmNative.generate(handle, second, "Story: The little dog", 8, 0.0f))
+            assertTrue("restore on a used model failed", LlmNative.restorePrefix(handle, state.path))
+            val restored = LlmNative.generate(handle, first, "Story: The little dog", 12, 0.0f)
+            assertTrue("nothing reused: ${LlmNative.stats(handle)}", LlmNative.stats(handle).reusedTokens > 0)
+            assertEquals(expected, restored)
+        } finally {
+            LlmNative.release(handle)
+            state.delete()
+        }
+    }
+
+    @Test(timeout = 120_000)
     fun threadPoolAndCoreBindingWork() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())

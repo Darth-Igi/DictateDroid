@@ -184,6 +184,7 @@
     <string name="pref_dictation_timings_failed">, failed</string>
     <string name="pref_dictation_timings_cpu">Processor variant: %1$s</string>
     <string name="pref_dictation_timings_rewrite">%1$s: %2$s in all (loading %3$s, instruction %4$s, reading %5$s, writing %6$s)</string>
+    <string name="pref_dictation_timings_wait">, waited %1$s for the preparation</string>
     <string name="pref_dictation_timings_instruction_read">read</string>
     <string name="pref_dictation_timings_instruction_resumed">still in memory</string>
     <string name="pref_dictation_timings_instruction_file">from its file</string>

@@ -39,7 +39,9 @@ object DictationTimings {
         val instruction: String,
         val readMillis: Long,
         val writeMillis: Long,
-        val failed: Boolean
+        val failed: Boolean,
+        /** waited for the read-ahead still running when the dictation was recognized (0.5.1 on) */
+        val waitMillis: Long = 0L
     )
 
     /** [stored] with [entry] put in front, cut to [KEEP] entries */
@@ -61,17 +63,17 @@ object DictationTimings {
         e.rewrite?.let { r ->
             parts += listOf(
                 clean(r.mode), r.totalMillis.toString(), r.loadMillis.toString(), clean(r.instruction),
-                r.readMillis.toString(), r.writeMillis.toString(), if (r.failed) "1" else "0"
+                r.readMillis.toString(), r.writeMillis.toString(), if (r.failed) "1" else "0", r.waitMillis.toString()
             )
         }
         return parts.joinToString(SEPARATOR.toString())
     }
 
-    /* 7 fields, or 14 with a writing mode (lines written by 0.4.0 have 7) */
+    /* 7 fields, or 15 with a writing mode (lines written by 0.4.0 have 7, by 0.5.0 14: no waiting time) */
     private fun decode(line: String): Entry? {
         val parts = line.split(SEPARATOR)
-        if (parts.size != 7 && parts.size != 14) return null
-        val rewrite: Rewrite? = if (parts.size == 14) {
+        if (parts.size != 7 && parts.size != 14 && parts.size != 15) return null
+        val rewrite: Rewrite? = if (parts.size >= 14) {
             Rewrite(
                 mode = parts[7],
                 totalMillis = parts[8].toLongOrNull() ?: return null,
@@ -79,7 +81,8 @@ object DictationTimings {
                 instruction = parts[10],
                 readMillis = parts[11].toLongOrNull() ?: return null,
                 writeMillis = parts[12].toLongOrNull() ?: return null,
-                failed = parts[13] == "1"
+                failed = parts[13] == "1",
+                waitMillis = if (parts.size == 15) parts[14].toLongOrNull() ?: return null else 0L
             )
         } else null
         return Entry(

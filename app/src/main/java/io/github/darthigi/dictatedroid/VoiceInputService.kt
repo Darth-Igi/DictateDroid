@@ -704,7 +704,7 @@ class VoiceInputService: InputMethodService () {
                 mode = getString(modeLabel(mode)), totalMillis = SystemClock.elapsedRealtime() - rewriteStart,
                 loadMillis = outcome.loadMillis, instruction = LlmBridge.lastInstructionSource.name,
                 readMillis = outcome.stats?.promptMillis ?: 0L, writeMillis = outcome.stats?.generationMillis ?: 0L,
-                failed = outcome.failure != null
+                failed = outcome.failure != null, waitMillis = outcome.waitMillis
             )
             if (outcome.failure != null) {
                 rewriteHint = getString(R.string.input_view_rewrite_failed, LlmBridge.failureText(this, outcome.failure))

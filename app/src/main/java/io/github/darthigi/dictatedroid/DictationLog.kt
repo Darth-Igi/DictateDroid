@@ -41,7 +41,9 @@ object DictationLog {
                 "\n  " + context.getString(
                     R.string.pref_dictation_timings_rewrite,
                     r.mode, seconds(r.totalMillis), seconds(r.loadMillis), source, seconds(r.readMillis), seconds(r.writeMillis)
-                ) + if (r.failed) context.getString(R.string.pref_dictation_timings_failed) else ""
+                ) +
+                    (if (r.waitMillis > 100) context.getString(R.string.pref_dictation_timings_wait, seconds(r.waitMillis)) else "") +
+                    (if (r.failed) context.getString(R.string.pref_dictation_timings_failed) else "")
             } ?: ""
             line + load + failed + rewrite
         }

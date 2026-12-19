@@ -47,3 +47,11 @@ Die Sekunden auf dem Handy. Dort hat das Lesen der Anweisung in 0.2.3 gut 11 s g
 (Pixel 8 Pro). Wie viel davon übrig bleibt, zeigen der Probelauf in den Einstellungen (drittes
 Diktat „nach Freigabe des Modells“) und „Letzte Diktate“ (Anweisung: gelesen, fortgesetzt oder
 aus Datei).
+
+## Nachtrag 0.5.1: Moduswechsel
+
+Die Alltagszahlen auf dem Pixel 8 Pro zeigten: In 0.5.0 nutzte die App die Datei nur nach dem
+Laden des Modells. Wechselte der Modus bei geladenem Modell, las es die neue Anweisung ganz (etwa
+10 s), gleichzeitig mit der Spracherkennung. Die Erkennung brauchte deshalb 6,9 statt ~1 s, und das
+Umschreiben wartete. Seit 0.5.1 merkt sich `LlmBridge`, welche Anweisung im Modell steht, und lädt
+bei jeder anderen deren Datei.

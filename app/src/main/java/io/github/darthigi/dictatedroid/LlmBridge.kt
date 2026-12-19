@@ -56,7 +56,7 @@ object LlmBridge {
     }
 
     /* The outcome of a rewrite: text is always safe to insert (the model's edit, or the fallback) */
-    data class Outcome(val text: String, val failure: Failure?, val stats: LlmStats?, val loadMillis: Long, val diagnostics: Diagnostics? = null)
+    data class Outcome(val text: String, val failure: Failure?, val stats: LlmStats?, val loadMillis: Long, val diagnostics: Diagnostics? = null, val waitMillis: Long = 0L)
 
     /* What the device looked like when the model was (to be) loaded — shown in the trial run, so a failure can be understood from afar */
     data class Diagnostics(val modelBytes: Long, val totalBytes: Long, val availableBytes: Long, val lowMemory: Boolean, val cores: Int, val threads: Int)
@@ -91,9 +91,10 @@ object LlmBridge {
     private var idleReleaseJob: Job? = null
     private var lastDiagnostics: Diagnostics? = null
     private var appliedTuning: Tuning? = null
-    /* true from loading the model until its context first holds something — only then may a saved instruction be restored */
-    private var freshlyLoaded: Boolean = false
-    /* true when the context took its instruction from a file since loading (also through the read-ahead) */
+    /* The instruction (system text) the model's context holds right now; null when empty or unknown. Another
+       instruction is taken from its file instead of being read — also when switching writing modes. */
+    private var contextInstruction: String? = null
+    /* true when the context took its instruction from a file for the coming request (also through the read-ahead) */
     private var restoredSinceLoad: Boolean = false
 
     /* Where the instruction of the last request came from — for the trial run and the last dictations */
@@ -107,8 +108,13 @@ object LlmBridge {
     suspend fun rewrite(context: Context, mode: WritingMode, transcript: String, fallback: String, swissSpelling: Boolean, tuning: Tuning = defaultTuning(), protectedTerms: List<String> = emptyList()): Outcome {
         val request: RewriteRequest = Rewrite.request(mode, transcript, protectedTerms = protectedTerms, swissSpelling = swissSpelling)
             ?: return Outcome(fallback, null, null, 0L)
+        val called: Long = SystemClock.elapsedRealtime()
         return try {
-            withContext(llmDispatcher) { rewriteOnDispatcher(context.applicationContext, request, transcript, fallback, swissSpelling, tuning) }
+            withContext(llmDispatcher) {
+                // the time spent waiting for a read-ahead still running
+                val waitMillis: Long = SystemClock.elapsedRealtime() - called
+                rewriteOnDispatcher(context.applicationContext, request, transcript, fallback, swissSpelling, tuning).copy(waitMillis = waitMillis)
+            }
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -134,10 +140,12 @@ object LlmBridge {
                     try {
                         // a fresh model takes the instruction from the file written last time, if there is one
                         val file: File? = instructionFile(context.applicationContext, request.system)
-                        val restored: Boolean = restoreInstruction(file)
+                        val restored: Boolean = restoreInstruction(file, request.system)
                         // no tokens to write: the model only reads (after a restore only the last token)
                         val read: Boolean = LlmNative.generate(activeHandle, request.system, request.user, 0, 0.0f) != null
-                        freshlyLoaded = false
+                        contextInstruction = if (read) request.system else null
+                        // the rewrite that follows reports where this read-ahead took the instruction from
+                        restoredSinceLoad = restored
                         // request.user is the frame of an EMPTY dictation: the context holds no dictation
                         if (read && !restored && file != null && !file.exists()) saveInstruction(context.applicationContext, request, file)
                     } finally {
@@ -181,7 +189,7 @@ object LlmBridge {
             LlmNative.cancel(activeHandle)
         }
         // no read-ahead since loading (it was cancelled or the user was quick): take the instruction from its file
-        val restored: Boolean = restoreInstruction(instructionFile(context, request.system))
+        val restored: Boolean = restoreInstruction(instructionFile(context, request.system), request.system)
         val answer: String? = try {
             LlmNative.generate(activeHandle, request.system, request.user, maxTokens, TEMPERATURE)
         } finally {
@@ -189,7 +197,7 @@ object LlmBridge {
             canceller.dispose()
         }
         val stats: LlmStats = LlmNative.stats(activeHandle)
-        freshlyLoaded = false
+        contextInstruction = if (answer != null) request.system else null
         lastInstructionSource = when {
             restored || (stats.reusedTokens > 0 && restoredSinceLoad) -> InstructionSource.FILE
             stats.reusedTokens > 0 -> InstructionSource.RESUMED
@@ -239,7 +247,7 @@ object LlmBridge {
         // native takes ownership of the descriptor and closes it
         handle = LlmNative.load(fileDescriptor.detachFd(), CONTEXT_TOKENS, threads)
         if (handle == 0L) return Failure.LOAD_FAILED
-        freshlyLoaded = true
+        contextInstruction = null
         restoredSinceLoad = false
         appliedTuning = Tuning(threads, pooled = false, cores = emptyList())
         loadedModelUri = storedUri
@@ -415,12 +423,13 @@ object LlmBridge {
     }
 
 
-    /* Restores the instruction into a freshly loaded model; false when there is nothing to restore. A failed
-       restore leaves an empty context: the model then simply reads the instruction. */
-    private fun restoreInstruction(file: File?): Boolean {
-        if (!freshlyLoaded || file == null || !file.exists()) return false
-        freshlyLoaded = false
+    /* Restores the instruction from its file unless the context holds it already — after loading and after
+       another writing mode; false when there is nothing to restore. A failed restore leaves an empty context:
+       the model then simply reads the instruction. */
+    private fun restoreInstruction(file: File?, system: String): Boolean {
+        if (file == null || contextInstruction == system || !file.exists()) return false
         val restored: Boolean = LlmNative.restorePrefix(handle, file.path)
+        contextInstruction = if (restored) system else null
         if (restored) {
             restoredSinceLoad = true
             Log.i(TAG, "Instruction restored from its file.")
@@ -483,7 +492,7 @@ object LlmBridge {
             handle = 0L
             loadedModelUri = null
             appliedTuning = null
-            freshlyLoaded = false
+            contextInstruction = null
             restoredSinceLoad = false
         }
     }

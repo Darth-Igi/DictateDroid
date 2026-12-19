@@ -48,4 +48,21 @@ class DictationTimingsTest {
         assertEquals(1, read.size)
         assertEquals(null, read[0].rewrite)
     }
+
+    @Test
+    fun linesOfVersion050AreStillRead() {
+        val read = DictationTimings.read("9500|0|6900|Parakeet|ggml-parakeet-tdt-0.6b-v3-q8_0.bin|CPU NEON|0|Sauber|13500|0|RESUMED|1300|3100|0")
+        assertEquals(1, read.size)
+        assertEquals(13500L, read[0].rewrite?.totalMillis)
+        assertEquals(0L, read[0].rewrite?.waitMillis)
+    }
+
+    @Test
+    fun theWaitForTheReadAheadIsKept() {
+        val entry = DictationTimings.Entry(
+            audioMillis = 9500, loadMillis = 0, recognitionMillis = 900, engine = "Parakeet", model = "p.bin", cpu = "CPU", failed = false,
+            rewrite = DictationTimings.Rewrite("Sauber", 5000, 0, "FILE", 1300, 3100, false, waitMillis = 450)
+        )
+        assertEquals(450L, DictationTimings.read(DictationTimings.add("", entry))[0].rewrite?.waitMillis)
+    }
 }
