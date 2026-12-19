@@ -78,14 +78,14 @@ int main(int argc, char ** argv) {
         const long read_ms = llm::stats(first).prompt_ms;
         const long read_tokens = llm::stats(first).prompt_tokens;
         auto t0 = now();
-        if (!llm::save_prefix(first, system, file.c_str())) { std::fprintf(stderr, "saving the instruction failed\n"); return 1; }
+        if (!llm::save_prefix(first, system, "", file.c_str())) { std::fprintf(stderr, "saving the instruction failed\n"); return 1; }
         const long save_ms = ms(now() - t0);
         struct stat info {};
         stat(file.c_str(), &info);
         // with a dictation in the context nothing may be written
         std::string answer;
         if (!llm::generate(first, system, user, max_tokens, temperature, answer)) { std::fprintf(stderr, "request failed\n"); return 1; }
-        if (llm::save_prefix(first, system, "refused.state")) { std::fprintf(stderr, "saved a context holding a dictation\n"); return 6; }
+        if (llm::save_prefix(first, system, "", "refused.state") || llm::save_prefix(first, system, user, "refused.state")) { std::fprintf(stderr, "saved a context holding a dictation\n"); return 6; }
         llm::release(first);
 
         llm::Session * second = open_model();

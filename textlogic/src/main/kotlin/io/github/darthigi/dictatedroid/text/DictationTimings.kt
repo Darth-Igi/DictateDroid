@@ -25,6 +25,20 @@ object DictationTimings {
         val engine: String,
         val model: String,
         val cpu: String,
+        val failed: Boolean,
+        val rewrite: Rewrite? = null
+    )
+
+    /** The writing mode's part of a dictation: how long the user waited for it in all ([totalMillis]),
+     *  and of that loading the model, reading (the rest of) the request and writing the answer.
+     *  [instruction]: READ, RESUMED (still in memory) or FILE (restored from its file). */
+    data class Rewrite(
+        val mode: String,
+        val totalMillis: Long,
+        val loadMillis: Long,
+        val instruction: String,
+        val readMillis: Long,
+        val writeMillis: Long,
         val failed: Boolean
     )
 
@@ -39,20 +53,42 @@ object DictationTimings {
 
     private fun clean(text: String): String = text.replace(SEPARATOR, ' ').replace('\n', ' ').replace('\r', ' ')
 
-    private fun encode(e: Entry): String = listOf(
-        e.audioMillis.toString(), e.loadMillis.toString(), e.recognitionMillis.toString(),
-        clean(e.engine), clean(e.model), clean(e.cpu), if (e.failed) "1" else "0"
-    ).joinToString(SEPARATOR.toString())
+    private fun encode(e: Entry): String {
+        val parts = mutableListOf(
+            e.audioMillis.toString(), e.loadMillis.toString(), e.recognitionMillis.toString(),
+            clean(e.engine), clean(e.model), clean(e.cpu), if (e.failed) "1" else "0"
+        )
+        e.rewrite?.let { r ->
+            parts += listOf(
+                clean(r.mode), r.totalMillis.toString(), r.loadMillis.toString(), clean(r.instruction),
+                r.readMillis.toString(), r.writeMillis.toString(), if (r.failed) "1" else "0"
+            )
+        }
+        return parts.joinToString(SEPARATOR.toString())
+    }
 
+    /* 7 fields, or 14 with a writing mode (lines written by 0.4.0 have 7) */
     private fun decode(line: String): Entry? {
         val parts = line.split(SEPARATOR)
-        if (parts.size != 7) return null
+        if (parts.size != 7 && parts.size != 14) return null
+        val rewrite: Rewrite? = if (parts.size == 14) {
+            Rewrite(
+                mode = parts[7],
+                totalMillis = parts[8].toLongOrNull() ?: return null,
+                loadMillis = parts[9].toLongOrNull() ?: return null,
+                instruction = parts[10],
+                readMillis = parts[11].toLongOrNull() ?: return null,
+                writeMillis = parts[12].toLongOrNull() ?: return null,
+                failed = parts[13] == "1"
+            )
+        } else null
         return Entry(
             audioMillis = parts[0].toLongOrNull() ?: return null,
             loadMillis = parts[1].toLongOrNull() ?: return null,
             recognitionMillis = parts[2].toLongOrNull() ?: return null,
             engine = parts[3], model = parts[4], cpu = parts[5],
-            failed = parts[6] == "1"
+            failed = parts[6] == "1",
+            rewrite = rewrite
         )
     }
 }

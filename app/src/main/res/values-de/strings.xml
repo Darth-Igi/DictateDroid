@@ -82,12 +82,6 @@
     <string name="llm_trial_first_title">Erstes Diktat (Modell frisch geladen)</string>
     <string name="llm_trial_second_title">Zweites Diktat (Modell noch geladen)</string>
     <string name="llm_trial_step_second">Zweites Diktat …</string>
-    <string name="llm_trial_step_compare">Tempovergleich, %1$d von %2$d …</string>
-    <string name="llm_trial_compare_title">Tempovergleich (Modell geladen, beide Beispielsätze im Wechsel):</string>
-    <string name="llm_trial_compare_line">%1$s: Lesen %2$s Tokens/s · Schreiben %3$s Tokens/s · Gesamt %4$s s</string>
-    <string name="llm_trial_compare_failed">%1$s: fehlgeschlagen</string>
-    <string name="llm_trial_tuning_pooled">Wie im normalen Betrieb (%1$d Threads, dauerhaft laufend)</string>
-    <string name="llm_trial_tuning_former">Wie bis 0.2.3 (%1$d Threads, jedes Mal neu gestartet)</string>
     <string name="llm_trial_cores">Kerne (Höchstfrequenz in MHz): %1$s · schnelle Kerne: %2$s</string>
     <string name="llm_trial_cores_no_choice">keine Auswahl möglich</string>
     <string name="llm_trial_thermal">Wärmestatus (0 = normal, ab 3 gedrosselt): vorher %1$d, nachher %2$d</string>
@@ -154,6 +148,13 @@
     <string name="pref_dictation_timings_load">, Modell geladen in %1$s</string>
     <string name="pref_dictation_timings_failed">, fehlgeschlagen</string>
     <string name="pref_dictation_timings_cpu">Prozessorvariante: %1$s</string>
+    <string name="pref_dictation_timings_rewrite">%1$s: %2$s insgesamt (Laden %3$s, Anweisung %4$s, Lesen %5$s, Schreiben %6$s)</string>
+    <string name="pref_dictation_timings_instruction_read">gelesen</string>
+    <string name="pref_dictation_timings_instruction_resumed">noch im Speicher</string>
+    <string name="pref_dictation_timings_instruction_file">aus der Datei</string>
+    <string name="llm_trial_step_third">Drittes Diktat, nach Freigabe des Modells …</string>
+    <string name="llm_trial_third_title">Drittes Diktat (Modell freigegeben und neu geladen, wie nach einer Pause):</string>
+    <string name="llm_trial_instruction_source">Anweisung: %1$s</string>
     <string name="pref_last_error_title">Letzter Fehler</string>
     <string name="pref_last_error_summary">Etwas ist schiefgegangen. Antippen, um die Details zu lesen und zu kopieren. Sie enthalten keinen diktierten Text und bleiben auf diesem Gerät.</string>
     <string name="last_error_copy_button">Kopieren</string>

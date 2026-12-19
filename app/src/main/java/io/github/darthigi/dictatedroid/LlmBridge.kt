@@ -15,11 +15,13 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import java.io.File
 import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
 import io.github.darthigi.dictatedroid.llm.LlmNative
 import io.github.darthigi.dictatedroid.llm.LlmStats
 import io.github.darthigi.dictatedroid.text.CoreSelection
+import io.github.darthigi.dictatedroid.text.InstructionCache
 import io.github.darthigi.dictatedroid.text.ModelMemory
 import io.github.darthigi.dictatedroid.text.Rewrite
 import io.github.darthigi.dictatedroid.text.RewriteRequest
@@ -73,6 +75,9 @@ object LlmBridge {
     private const val TEMPERATURE: Float = 0.2f
     private const val GENERATION_TIMEOUT_MILLIS: Long = 90_000L
 
+    /* Below the app's cache directory: the read instructions of the writing modes, see InstructionCache */
+    private const val INSTRUCTION_DIRECTORY: String = "llm-instructions"
+
     /* How long an unused model stays in memory before it is released */
     private const val IDLE_RELEASE_MILLIS: Long = 60_000L
 
@@ -86,6 +91,15 @@ object LlmBridge {
     private var idleReleaseJob: Job? = null
     private var lastDiagnostics: Diagnostics? = null
     private var appliedTuning: Tuning? = null
+    /* true from loading the model until its context first holds something — only then may a saved instruction be restored */
+    private var freshlyLoaded: Boolean = false
+    /* true when the context took its instruction from a file since loading (also through the read-ahead) */
+    private var restoredSinceLoad: Boolean = false
+
+    /* Where the instruction of the last request came from — for the trial run and the last dictations */
+    enum class InstructionSource { READ, RESUMED, FILE }
+    @Volatile var lastInstructionSource: InstructionSource = InstructionSource.READ
+        private set
 
 
     /* Rewrites a transcript in the given mode. Never throws and never loses the dictation: on any
@@ -118,8 +132,14 @@ object LlmBridge {
                     val activeHandle: Long = handle
                     val canceller = coroutineContext.job.invokeOnCompletion { cause -> if (cause != null) LlmNative.cancel(activeHandle) }
                     try {
-                        // no tokens to write: the model only reads
-                        LlmNative.generate(activeHandle, request.system, request.user, 0, 0.0f)
+                        // a fresh model takes the instruction from the file written last time, if there is one
+                        val file: File? = instructionFile(context.applicationContext, request.system)
+                        val restored: Boolean = restoreInstruction(file)
+                        // no tokens to write: the model only reads (after a restore only the last token)
+                        val read: Boolean = LlmNative.generate(activeHandle, request.system, request.user, 0, 0.0f) != null
+                        freshlyLoaded = false
+                        // request.user is the frame of an EMPTY dictation: the context holds no dictation
+                        if (read && !restored && file != null && !file.exists()) saveInstruction(context.applicationContext, request, file)
                     } finally {
                         canceller.dispose()
                     }
@@ -160,6 +180,8 @@ object LlmBridge {
             delay(GENERATION_TIMEOUT_MILLIS)
             LlmNative.cancel(activeHandle)
         }
+        // no read-ahead since loading (it was cancelled or the user was quick): take the instruction from its file
+        val restored: Boolean = restoreInstruction(instructionFile(context, request.system))
         val answer: String? = try {
             LlmNative.generate(activeHandle, request.system, request.user, maxTokens, TEMPERATURE)
         } finally {
@@ -167,6 +189,13 @@ object LlmBridge {
             canceller.dispose()
         }
         val stats: LlmStats = LlmNative.stats(activeHandle)
+        freshlyLoaded = false
+        lastInstructionSource = when {
+            restored || (stats.reusedTokens > 0 && restoredSinceLoad) -> InstructionSource.FILE
+            stats.reusedTokens > 0 -> InstructionSource.RESUMED
+            else -> InstructionSource.READ
+        }
+        restoredSinceLoad = false
         scheduleIdleRelease()
         Log.i(TAG, "Generated ${stats.generatedTokens} tokens in ${stats.generationMillis} ms (prompt ${stats.promptTokens} tokens, ${stats.promptMillis} ms).")
         if (answer == null) return Outcome(fallback, Failure.GENERATION_FAILED, stats, loadMillis, lastDiagnostics)
@@ -210,6 +239,8 @@ object LlmBridge {
         // native takes ownership of the descriptor and closes it
         handle = LlmNative.load(fileDescriptor.detachFd(), CONTEXT_TOKENS, threads)
         if (handle == 0L) return Failure.LOAD_FAILED
+        freshlyLoaded = true
+        restoredSinceLoad = false
         appliedTuning = Tuning(threads, pooled = false, cores = emptyList())
         loadedModelUri = storedUri
         return null
@@ -309,10 +340,6 @@ object LlmBridge {
     fun defaultTuning(): Tuning = Tuning(defaultThreads(), pooled = true, cores = emptyList())
 
 
-    /* The setting up to 0.2.3, kept for comparison in the trial run */
-    fun formerTuning(): Tuning = Tuning(defaultThreads(), pooled = false, cores = emptyList())
-
-
     /* Whether the writing modes can be offered at all: a model is selected and the processor can run it */
     fun isAvailable(): Boolean = PreferencesHelper.loadLlmModelUri().isNotEmpty() && LlmNative.isSupportedCpu()
 
@@ -378,6 +405,51 @@ object LlmBridge {
     }
 
 
+    /* The file for this instruction of the selected model — null while the model's checksum is not known yet
+       (it is computed when the file is selected in the settings) */
+    private fun instructionFile(context: Context, system: String): File? {
+        val storedUri: String = PreferencesHelper.loadLlmModelUri()
+        val size: Long = modelSize(context, Uri.parse(storedUri)) ?: return null
+        val checksum: String = PreferencesHelper.loadLlmModelChecksum(storedUri, size) ?: return null
+        return File(File(context.cacheDir, INSTRUCTION_DIRECTORY), InstructionCache.fileName(checksum, system))
+    }
+
+
+    /* Restores the instruction into a freshly loaded model; false when there is nothing to restore. A failed
+       restore leaves an empty context: the model then simply reads the instruction. */
+    private fun restoreInstruction(file: File?): Boolean {
+        if (!freshlyLoaded || file == null || !file.exists()) return false
+        freshlyLoaded = false
+        val restored: Boolean = LlmNative.restorePrefix(handle, file.path)
+        if (restored) {
+            restoredSinceLoad = true
+            Log.i(TAG, "Instruction restored from its file.")
+        } else {
+            // damaged or from another build of the library: write it anew next time
+            file.delete()
+        }
+        return restored
+    }
+
+
+    /* Writes the instruction just read ahead to its file and tidies the directory. request must be the request
+       of an empty dictation; the native side refuses anything else in the context. */
+    private fun saveInstruction(context: Context, request: RewriteRequest, file: File) {
+        val directory: File = file.parentFile ?: return
+        if (!directory.exists() && !directory.mkdirs()) return
+        if (!LlmNative.savePrefix(handle, request.system, request.user, file.path)) return
+        val names: Map<String, Long> = directory.listFiles()?.associate { it.name to it.lastModified() } ?: emptyMap()
+        InstructionCache.toDelete(names, file.name).forEach { File(directory, it).delete() }
+        Log.i(TAG, "Instruction written to its file (${file.length() / 1024} KB).")
+    }
+
+
+    /* Deletes every saved instruction — when another model file is selected */
+    fun forgetInstructions(context: Context) {
+        File(context.cacheDir, INSTRUCTION_DIRECTORY).listFiles()?.forEach { it.delete() }
+    }
+
+
     private fun scheduleIdleRelease() {
         idleReleaseJob?.cancel()
         idleReleaseJob = engineScope.launch {
@@ -385,6 +457,13 @@ object LlmBridge {
             releaseHandle()
             Log.i(TAG, "Language model released after idling.")
         }
+    }
+
+
+    /* Releases the model and waits until it is gone (trial run) */
+    suspend fun release() = withContext(llmDispatcher) {
+        idleReleaseJob?.cancel()
+        releaseHandle()
     }
 
 
@@ -404,6 +483,8 @@ object LlmBridge {
             handle = 0L
             loadedModelUri = null
             appliedTuning = null
+            freshlyLoaded = false
+            restoredSinceLoad = false
         }
     }
 

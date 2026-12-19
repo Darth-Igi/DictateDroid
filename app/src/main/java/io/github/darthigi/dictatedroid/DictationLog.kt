@@ -30,7 +30,20 @@ object DictationLog {
             )
             val load = if (e.loadMillis > 0) context.getString(R.string.pref_dictation_timings_load, seconds(e.loadMillis)) else ""
             val failed = if (e.failed) context.getString(R.string.pref_dictation_timings_failed) else ""
-            line + load + failed
+            val rewrite = e.rewrite?.let { r ->
+                val source = context.getString(
+                    when (r.instruction) {
+                        "FILE" -> R.string.pref_dictation_timings_instruction_file
+                        "RESUMED" -> R.string.pref_dictation_timings_instruction_resumed
+                        else -> R.string.pref_dictation_timings_instruction_read
+                    }
+                )
+                "\n  " + context.getString(
+                    R.string.pref_dictation_timings_rewrite,
+                    r.mode, seconds(r.totalMillis), seconds(r.loadMillis), source, seconds(r.readMillis), seconds(r.writeMillis)
+                ) + if (r.failed) context.getString(R.string.pref_dictation_timings_failed) else ""
+            } ?: ""
+            line + load + failed + rewrite
         }
 
     /* The CPU backend of the most recent dictation ("CPU NEON DOTPROD …"), empty when none */

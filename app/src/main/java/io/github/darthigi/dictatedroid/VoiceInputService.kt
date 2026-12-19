@@ -118,6 +118,19 @@ class VoiceInputService: InputMethodService () {
     /* Why the last dictation went in word for word although a writing mode was chosen; shown once the busy state clears */
     private var rewriteHint: String? = null
 
+
+    /* The label of a writing mode as on its button */
+    private fun modeLabel(mode: WritingMode): Int = when (mode) {
+        WritingMode.VERBATIM -> R.string.input_view_mode_verbatim
+        WritingMode.CLEAN -> R.string.input_view_mode_clean
+        WritingMode.CALM -> R.string.input_view_mode_calm
+        WritingMode.EMOJI -> R.string.input_view_mode_emoji
+    }
+
+
+    /* The writing mode's figures of the dictation being committed — numbers only, for DictationLog */
+    private var lastRewriteTiming: DictationTimings.Rewrite? = null
+
     /* Repeats word deletions while backspace stays held; cancelled on release */
     private var wordDeleteJob: Job? = null
 
@@ -555,20 +568,23 @@ class VoiceInputService: InputMethodService () {
                 val language: String? = if (engine == SpeechEngine.PARAKEET) null else resolveTranscriptionLanguage()
                 val startTime: Long = SystemClock.elapsedRealtime()
                 val transcript: String? = WhisperBridge.transcribe(samples, language)
-                // numbers only, never text: shown under Settings → About so a slow phone can be reported with figures
-                DictationLog.add(
-                    DictationTimings.Entry(
-                        audioMillis = samples.size / 16L, loadMillis = WhisperBridge.lastLoadMillis,
-                        recognitionMillis = SystemClock.elapsedRealtime() - startTime,
-                        engine = engine.label, model = PreferencesHelper.loadModelDisplayName(),
-                        cpu = WhisperBridge.cpuFeatures ?: "", failed = transcript == null
-                    )
-                )
+                val recognitionMillis: Long = SystemClock.elapsedRealtime() - startTime
+                lastRewriteTiming = null
                 if (transcript != null) {
                     // never log dictated text: logcat is readable by adb and by apps holding READ_LOGS
                     Log.i(TAG, "Transcript produced (${transcript.length} chars).")
                     recognizedNothing = !commitTranscript(transcript, samples, language, engine)
                 }
+                // numbers only, never text: shown under Settings → About so a slow phone can be reported with figures
+                DictationLog.add(
+                    DictationTimings.Entry(
+                        audioMillis = samples.size / 16L, loadMillis = WhisperBridge.lastLoadMillis,
+                        recognitionMillis = recognitionMillis,
+                        engine = engine.label, model = PreferencesHelper.loadModelDisplayName(),
+                        cpu = WhisperBridge.cpuFeatures ?: "", failed = transcript == null,
+                        rewrite = lastRewriteTiming
+                    )
+                )
             } else {
                 // the model became unusable since the panel last checked (e.g. the file vanished) — warn and drop the
                 // mic gate so the panel stays consistent; the finally re-applies the mic state, onWindowShown re-checks
@@ -677,11 +693,18 @@ class VoiceInputService: InputMethodService () {
         val mode: WritingMode = activeWritingMode()
         if (mode != WritingMode.VERBATIM) {
             showRewritingState()
+            val rewriteStart: Long = SystemClock.elapsedRealtime()
             // never throws except when cancelled (the user left the field): then nothing is committed anywhere
             val outcome: LlmBridge.Outcome = LlmBridge.rewrite(
                 this, mode, verbatim, fallback = verbatim,
                 swissSpelling = TranscriptProcessor.usesSwissSpelling(),
                 protectedTerms = TranscriptProcessor.customTerms()
+            )
+            lastRewriteTiming = DictationTimings.Rewrite(
+                mode = getString(modeLabel(mode)), totalMillis = SystemClock.elapsedRealtime() - rewriteStart,
+                loadMillis = outcome.loadMillis, instruction = LlmBridge.lastInstructionSource.name,
+                readMillis = outcome.stats?.promptMillis ?: 0L, writeMillis = outcome.stats?.generationMillis ?: 0L,
+                failed = outcome.failure != null
             )
             if (outcome.failure != null) {
                 rewriteHint = getString(R.string.input_view_rewrite_failed, LlmBridge.failureText(this, outcome.failure))

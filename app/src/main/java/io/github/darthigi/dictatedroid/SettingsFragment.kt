@@ -49,8 +49,8 @@ import io.github.darthigi.dictatedroid.helpers.AppThemeHelper
 import io.github.darthigi.dictatedroid.helpers.CrashLogHelper
 import io.github.darthigi.dictatedroid.helpers.ModelHelper
 import io.github.darthigi.dictatedroid.helpers.PreferencesHelper
-import io.github.darthigi.dictatedroid.text.DictionaryText
 import io.github.darthigi.dictatedroid.llm.LlmNative
+import io.github.darthigi.dictatedroid.text.DictionaryText
 import io.github.darthigi.dictatedroid.text.GermanVariant
 import io.github.darthigi.dictatedroid.text.WritingMode
 import kotlinx.coroutines.launch
@@ -578,6 +578,8 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     }
                     runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     PreferencesHelper.saveLlmModel(uri.toString(), queryDisplayName(uri) ?: uri.lastPathSegment.orEmpty())
+                    // the read instructions belong to the previous model file
+                    LlmBridge.forgetInstructions(requireContext())
                     checkLlmModelFile()
                 } else {
                     Toast.makeText(context, R.string.toast_llm_model_invalid, Toast.LENGTH_SHORT).show()
@@ -675,8 +677,11 @@ class SettingsFragment: PreferenceFragmentCompat () {
                 val thermalBefore: Int = powerManager.currentThermalStatus
                 var diagnostics: LlmBridge.Diagnostics? = null
 
-                // the first dictation after a pause: the model is loaded and the whole instruction is read
+                // the first dictation after a pause: the model is loaded and the whole instruction is read — also
+                // without a file of it from earlier
                 progress.setMessage(getString(R.string.llm_trial_running))
+                LlmBridge.release()
+                LlmBridge.forgetInstructions(context)
                 val first: TrialRun = trialRun(context, sample)
                 diagnostics = first.outcome.diagnostics
                 report.append("\n").append(getString(R.string.llm_trial_first_title)).append("\n").append(describe(first, sample))
@@ -689,31 +694,24 @@ class SettingsFragment: PreferenceFragmentCompat () {
                     val second: TrialRun = trialRun(context, secondSample)
                     report.append("\n\n").append(getString(R.string.llm_trial_second_title)).append("\n").append(describe(second, secondSample))
 
-                    // the same work with the setting of normal use and with the one up to 0.2.3
-                    val threads: Int = LlmBridge.defaultThreads()
+                    // the third one after the model was released for idling: the instruction comes from its file
+                    CrashLogHelper.recordText("Trial run, interrupted", header + report)
+                    progress.setMessage(getString(R.string.llm_trial_step_third))
+                    LlmBridge.prepare(context, WritingMode.CLEAN, swissSpelling = false)
+                    LlmBridge.release()
+                    val third: TrialRun = trialRun(context, sample)
+                    report.append("\n\n").append(getString(R.string.llm_trial_third_title)).append("\n").append(describe(third, sample))
+                    report.append("\n").append(getString(
+                        R.string.llm_trial_instruction_source,
+                        getString(
+                            when (LlmBridge.lastInstructionSource) {
+                                LlmBridge.InstructionSource.FILE -> R.string.pref_dictation_timings_instruction_file
+                                LlmBridge.InstructionSource.RESUMED -> R.string.pref_dictation_timings_instruction_resumed
+                                LlmBridge.InstructionSource.READ -> R.string.pref_dictation_timings_instruction_read
+                            }
+                        )
+                    )).append("\n")
                     val fastCores: List<Int> = LlmBridge.fastCores()
-                    val tunings = listOf(
-                        getString(R.string.llm_trial_tuning_pooled, threads) to LlmBridge.defaultTuning(),
-                        getString(R.string.llm_trial_tuning_former, threads) to LlmBridge.formerTuning()
-                    )
-                    report.append("\n\n").append(getString(R.string.llm_trial_compare_title)).append("\n")
-                    tunings.forEachIndexed { index, (label, tuning) ->
-                        CrashLogHelper.recordText("Trial run, interrupted", header + report)
-                        progress.setMessage(getString(R.string.llm_trial_step_compare, index + 1, tunings.size))
-                        // alternating sentences, so each run reads a dictation anew and writes an answer
-                        val run: TrialRun = trialRun(context, if (index % 2 == 0) sample else secondSample, tuning)
-                        val stats = run.outcome.stats
-                        report.append(
-                            if (stats == null || stats.generatedTokens == 0) getString(R.string.llm_trial_compare_failed, label)
-                            else getString(
-                                R.string.llm_trial_compare_line,
-                                label,
-                                String.format(Locale.getDefault(), "%.0f", stats.readTokensPerSecond),
-                                String.format(Locale.getDefault(), "%.1f", stats.tokensPerSecond),
-                                String.format(Locale.getDefault(), "%.1f", run.totalMillis / 1000.0)
-                            )
-                        ).append("\n")
-                    }
                     // the interim record has served its purpose
                     if (CrashLogHelper.read()?.contains("Trial run, interrupted") == true) CrashLogHelper.clear()
 

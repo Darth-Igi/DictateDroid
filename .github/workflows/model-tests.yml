@@ -78,6 +78,8 @@ jobs:
           build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf reuse instruction.txt first.txt 40 0 Berlin second.txt Hamburg
           # ... and the instruction read ahead, as the app does while the user is still speaking
           build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf prepare instruction.txt first.txt 40 0 Berlin
+          # the read instruction goes to a file and comes back after the model was released
+          build/hosttest/llm_host models/gemma-3-1b-it-Q4_K_M.gguf restore instruction.txt first.txt 40 0 Berlin
 
       # The same with a memory checker, once: changing the thread settings freed a thread pool
       # that llama.cpp still touched. It hung an emulator and nothing else noticed.
@@ -90,6 +92,7 @@ jobs:
           build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf fd-switch empty.txt question.txt 40 0 Berlin
           build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf reuse instruction.txt first.txt 40 0 Berlin second.txt Hamburg
           build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf prepare instruction.txt first.txt 40 0 Berlin
+          build/hosttest-asan/llm_host models/gemma-3-1b-it-Q4_K_M.gguf restore instruction.txt first.txt 40 0 Berlin
 
       # The app's speech recognition core (app/src/main/cpp/asr_core.cpp) with real models: the
       # CPU backend variants are loaded at run time as in the app, the model comes through a file

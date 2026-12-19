@@ -53,10 +53,11 @@ bool generate(Session * session, const std::string & system, const std::string &
 const Stats & stats(const Session * session);
 
 /* Writes the read instruction to a file, so a later session of the same model can skip reading
-   it again. Only allowed right after generate(session, system, "", 0, …) ("prepare"): the
-   context must hold exactly the instruction with an empty user text, never a dictation —
-   otherwise nothing is written and false comes back. */
-bool save_prefix(Session * session, const std::string & system, const char * path);
+   it again. Only allowed right after generate(session, system, frame, 0, …) ("prepare"), where
+   frame is the user message of an empty dictation: the context must hold exactly that request
+   and nothing else (no answer, no other text) — otherwise nothing is written and false comes back.
+   The caller passes the frame of an empty dictation, never a real one. */
+bool save_prefix(Session * session, const std::string & system, const std::string & frame, const char * path);
 
 /* Loads what save_prefix wrote into a fresh session of the same model. The next generate() then
    reuses it like an instruction read by itself. false (and an empty context) when the file is

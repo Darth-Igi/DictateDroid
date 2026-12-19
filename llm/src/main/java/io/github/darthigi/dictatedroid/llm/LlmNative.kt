@@ -106,10 +106,10 @@ object LlmNative {
 
 
     /* Writes the read instruction to a file, so a later load of the same model skips reading it. Only right
-       after generate(handle, system, "", 0, …): the context then holds the instruction and no dictation —
-       anything else is refused (false). */
-    fun savePrefix(handle: Long, system: String, path: String): Boolean =
-        nativeSavePrefix(handle, system.toByteArray(Charsets.UTF_8), path)
+       after generate(handle, system, frame, 0, …) with the frame of an empty dictation: the context then holds
+       the instruction and no dictation — anything else is refused (false). */
+    fun savePrefix(handle: Long, system: String, frame: String, path: String): Boolean =
+        nativeSavePrefix(handle, system.toByteArray(Charsets.UTF_8), frame.toByteArray(Charsets.UTF_8), path)
 
 
     /* Loads what savePrefix wrote into a freshly loaded model; false (and an empty context) on any problem */
@@ -130,7 +130,7 @@ object LlmNative {
     private external fun nativeGenerate(handle: Long, system: ByteArray, user: ByteArray, maxTokens: Int, temperature: Float): ByteArray?
     private external fun nativeStats(handle: Long): LongArray?
     private external fun nativeConfigure(handle: Long, threads: Int, pooled: Boolean, cpus: IntArray): Boolean
-    private external fun nativeSavePrefix(handle: Long, system: ByteArray, path: String): Boolean
+    private external fun nativeSavePrefix(handle: Long, system: ByteArray, frame: ByteArray, path: String): Boolean
     private external fun nativeRestorePrefix(handle: Long, path: String): Boolean
     private external fun nativeCancel(handle: Long)
     private external fun nativeRelease(handle: Long)

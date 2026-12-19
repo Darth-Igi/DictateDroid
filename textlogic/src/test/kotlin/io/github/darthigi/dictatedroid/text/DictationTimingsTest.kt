@@ -35,4 +35,17 @@ class DictationTimingsTest {
         assertEquals(listOf(entry(1)), DictationTimings.read(DictationTimings.add("kaputt\n1|2", entry(1))))
         assertEquals(emptyList(), DictationTimings.read(""))
     }
+
+    @Test
+    fun aWritingModeIsKeptWithTheDictation() {
+        val e = entry(9).copy(rewrite = DictationTimings.Rewrite("Sauber", 5200, 0, "FILE", 400, 4300, false))
+        assertEquals(listOf(e), DictationTimings.read(DictationTimings.add("", e)))
+    }
+
+    @Test
+    fun linesOfVersion040AreStillRead() {
+        val read = DictationTimings.read("7600|900|700|Parakeet|ggml-parakeet-tdt-0.6b-v3-q8_0.bin|CPU NEON|0")
+        assertEquals(1, read.size)
+        assertEquals(null, read[0].rewrite)
+    }
 }

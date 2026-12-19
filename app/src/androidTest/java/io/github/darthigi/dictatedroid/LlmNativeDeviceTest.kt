@@ -123,6 +123,49 @@ class LlmNativeDeviceTest {
     }
 
     @Test(timeout = 120_000)
+    fun theReadInstructionSurvivesReleasingTheModel() {
+        val file = modelFile()
+        assertTrue(LlmNative.ensureLibrary())
+        val instruction = "You tell short stories about animals and children who play in the garden."
+        val frame = "Story:"
+        val state = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "instruction-test.state")
+        state.delete()
+        val first = load(file)
+        assertNotEquals(0L, first)
+        try {
+            assertEquals("", LlmNative.generate(first, instruction, frame, 0, 0.0f))
+            // another frame than the one read: refused, so no file can hold the wrong text
+            assertTrue(!LlmNative.savePrefix(first, instruction, "Poem:", state.path))
+            assertTrue(LlmNative.savePrefix(first, instruction, frame, state.path))
+            assertTrue(state.length() > 0)
+            // after a real request the context holds a dictation: never written to the file
+            assertNotNull(LlmNative.generate(first, instruction, "Story: The little dog", 8, 0.0f))
+            assertTrue(!LlmNative.savePrefix(first, instruction, frame, state.path))
+        } finally {
+            LlmNative.release(first)
+        }
+
+        val expected: String? = load(file).let { fresh ->
+            try { LlmNative.generate(fresh, instruction, "Story: The little dog", 12, 0.0f) } finally { LlmNative.release(fresh) }
+        }
+        val second = load(file)
+        assertNotEquals(0L, second)
+        try {
+            assertTrue("restore failed", LlmNative.restorePrefix(second, state.path))
+            val restored = LlmNative.generate(second, instruction, "Story: The little dog", 12, 0.0f)
+            assertTrue("nothing reused: ${LlmNative.stats(second)}", LlmNative.stats(second).reusedTokens > 0)
+            assertEquals(expected, restored)
+            // a damaged file is refused and leaves a usable model behind
+            state.writeText("kaputt")
+            assertTrue(!LlmNative.restorePrefix(second, state.path))
+            assertEquals(expected, LlmNative.generate(second, instruction, "Story: The little dog", 12, 0.0f))
+        } finally {
+            LlmNative.release(second)
+            state.delete()
+        }
+    }
+
+    @Test(timeout = 120_000)
     fun threadPoolAndCoreBindingWork() {
         val file = modelFile()
         assertTrue(LlmNative.ensureLibrary())

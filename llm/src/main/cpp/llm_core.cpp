@@ -349,13 +349,13 @@ bool configure(Session * session, int threads, bool pooled, const std::vector<in
 }
 
 
-bool save_prefix(Session * session, const std::string & system, const char * path) {
+bool save_prefix(Session * session, const std::string & system, const std::string & frame, const char * path) {
     if (session == nullptr || session->cached.empty()) return false;
     try {
-        // what the context must hold: the instruction with an empty user text, nothing more
+        // what the context must hold: the instruction with the frame of an empty dictation, nothing more
         std::string prompt;
         std::vector<int> ids;
-        if (!format_prompt(session, system, "", prompt) || !tokenize(session, prompt, ids)) return false;
+        if (!format_prompt(session, system, frame, prompt) || !tokenize(session, prompt, ids)) return false;
         const std::vector<llama_token> expected(ids.begin(), ids.end());
         if (session->cached != expected) {
             report(1, "Not saving the instruction: the context holds more than the instruction.");

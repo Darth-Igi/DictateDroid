@@ -99,12 +99,6 @@
     <string name="llm_trial_first_title">First dictation (model freshly loaded)</string>
     <string name="llm_trial_second_title">Second dictation (model still loaded)</string>
     <string name="llm_trial_step_second">Second dictation…</string>
-    <string name="llm_trial_step_compare">Comparing speeds, %1$d of %2$d…</string>
-    <string name="llm_trial_compare_title">Speed comparison (model loaded, the two sample sentences in turn):</string>
-    <string name="llm_trial_compare_line">%1$s: reading %2$s tokens/s · writing %3$s tokens/s · total %4$s s</string>
-    <string name="llm_trial_compare_failed">%1$s: failed</string>
-    <string name="llm_trial_tuning_pooled">As in normal use (%1$d threads, kept running)</string>
-    <string name="llm_trial_tuning_former">As up to 0.2.3 (%1$d threads, started anew each time)</string>
     <string name="llm_trial_cores">Cores (maximum MHz): %1$s · fast cores: %2$s</string>
     <string name="llm_trial_cores_no_choice">no choice possible</string>
     <string name="llm_trial_thermal">Thermal status (0 = normal, 3 and above = throttled): %1$d before, %2$d after</string>
@@ -189,6 +183,13 @@
     <string name="pref_dictation_timings_load">, model loaded in %1$s</string>
     <string name="pref_dictation_timings_failed">, failed</string>
     <string name="pref_dictation_timings_cpu">Processor variant: %1$s</string>
+    <string name="pref_dictation_timings_rewrite">%1$s: %2$s in all (loading %3$s, instruction %4$s, reading %5$s, writing %6$s)</string>
+    <string name="pref_dictation_timings_instruction_read">read</string>
+    <string name="pref_dictation_timings_instruction_resumed">still in memory</string>
+    <string name="pref_dictation_timings_instruction_file">from its file</string>
+    <string name="llm_trial_step_third">Third dictation, after the model was released…</string>
+    <string name="llm_trial_third_title">Third dictation (model released and loaded again, as after a pause):</string>
+    <string name="llm_trial_instruction_source">Instruction: %1$s</string>
     <string name="pref_last_error_title">Last error</string>
     <string name="pref_last_error_summary">Something went wrong. Tap to read and copy the details. They hold no dictated text and stay on this device.</string>
     <string name="last_error_copy_button">Copy</string>

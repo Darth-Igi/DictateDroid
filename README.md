@@ -87,7 +87,9 @@ nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
 4. ✅ Vier Modi in der Tastatur: wortgenau · sauberer Schrifttext · ruhige Nachricht · Emojis
 5. ✅ Parakeet als zweite Spracherkennung (aus whisper.cpp, sherpa-onnx ist nicht nötig);
    schnelle Rechenbefehle je nach Prozessor: [Messung](docs/spracherkennung/messung.md)
-6. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), verschlüsselter Verlauf, eigene Modi, Audiodateien
+6. ✅ Schreibmodi schneller: die gelesene Anweisung bleibt als Datei im Cache der App:
+   [Messung](docs/modelltest/tempo.md)
+7. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), verschlüsselter Verlauf, eigene Modi, Audiodateien
 
 ## Herkunft und Lizenz
 

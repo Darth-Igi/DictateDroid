@@ -123,11 +123,11 @@ Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeStats(JNIEnv * env, job
 
 /* Writes the read instruction to a file (see llm_core.h: only right after the read-ahead) */
 extern "C" JNIEXPORT jboolean JNICALL
-Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeSavePrefix(JNIEnv * env, jobject /*thiz*/, jlong handle, jbyteArray system_bytes, jstring path) {
+Java_io_github_darthigi_dictatedroid_llm_LlmNative_nativeSavePrefix(JNIEnv * env, jobject /*thiz*/, jlong handle, jbyteArray system_bytes, jbyteArray frame_bytes, jstring path) {
     auto * session = reinterpret_cast<llm::Session *>(handle);
     if (session == nullptr || path == nullptr) return JNI_FALSE;
     const char * path_chars = env->GetStringUTFChars(path, nullptr);
-    const bool saved = llm::save_prefix(session, to_string(env, system_bytes), path_chars);
+    const bool saved = llm::save_prefix(session, to_string(env, system_bytes), to_string(env, frame_bytes), path_chars);
     env->ReleaseStringUTFChars(path, path_chars);
     return saved ? JNI_TRUE : JNI_FALSE;
 }
