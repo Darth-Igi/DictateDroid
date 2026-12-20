@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- stop: a rounded square, shown on the mic while a recording is locked -->
+    <path
+        android:fillColor="?attr/colorOnPrimaryContainer"
+        android:pathData="M300,240L660,240Q720,240 720,300L720,660Q720,720 660,720L300,720Q240,720 240,660L240,300Q240,240 300,240Z" />
+</vector>

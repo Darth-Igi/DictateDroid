@@ -67,8 +67,11 @@ object Keys {
     const val GGML_MODEL_MAGIC: Int = 0x67676d6c
 
     // recording
-    // hard cap on push-to-talk length — whisper natively processes 30-second windows; longer input would need chunking
-    const val MAX_RECORDING_SECONDS: Int = 30
+    // hard cap on a dictation; beyond 30 seconds it is recognized in sections (SpeechSections), mostly while still recording
+    const val MAX_RECORDING_SECONDS: Int = 300
+
+    // longer dictations go in word for word: a writing mode would take minutes and outgrow the language model's context
+    const val MAX_REWRITE_SECONDS: Int = 120
 
     // theme states
     const val STATE_THEME_FOLLOW_SYSTEM: String = "stateFollowSystem"

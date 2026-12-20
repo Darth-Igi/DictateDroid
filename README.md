@@ -43,6 +43,8 @@ zusätzlich die fertigen APKs mit `aapt2` (`tools/check-apk-permissions.sh`).
 2. DictateDroid öffnen, **Modelldatei** antippen und die Datei auswählen.
 3. Unter **Einrichtung** die Tastatur aktivieren und die Mikrofonberechtigung erteilen.
 4. In einem Textfeld zu DictateDroid wechseln, Mikrofonknopf halten, sprechen, loslassen.
+   Für lange Diktate (bis 5 Minuten) beim Halten nach oben wischen: Die Aufnahme läuft dann
+   ohne Finger weiter, ein Tipp auf **Beenden** schließt sie ab.
 
 ## Sprachmodell für die Schreibmodi
 
@@ -93,7 +95,10 @@ nicht gedacht, siehe [`keystore/README.md`](keystore/README.md).
    [Messung](docs/modelltest/tempo.md)
 7. ✅ Modi in zwei Reihen, „Wortgenau“ setzt ein Umschreiben zurück. „Ruhig“ mit wählbarem
    Sie/du wurde geprüft und verworfen: [Messung](docs/modelltest/ergebnis.md)
-8. Später: längere Diktate als 30 Sekunden (Aufnahme in Abschnitten), verschlüsselter Verlauf, eigene Modi, Audiodateien
+8. ✅ Diktate bis 5 Minuten: Erkennung in Abschnitten an Sprechpausen, großteils schon während
+   der Aufnahme; nach oben wischen stellt die Aufnahme fest:
+   [Messung](docs/spracherkennung/abschnitte.md)
+9. Später: verschlüsselter Verlauf, eigene Modi, Audiodateien
 
 ## Herkunft und Lizenz
 

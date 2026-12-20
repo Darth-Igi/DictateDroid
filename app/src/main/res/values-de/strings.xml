@@ -131,6 +131,9 @@
     <string name="pref_app_version_title">App-Version</string>
     <string name="ime_subtype_label">Spracheingabe</string>
     <string name="record_button_label">Halten und sprechen</string>
+    <string name="record_button_stop">Beenden</string>
+    <string name="input_view_recording_lock_hint">%1$s · nach oben wischen: feststellen</string>
+    <string name="input_view_recording_locked">%1$s · festgestellt, tippen beendet</string>
     <string name="descr_settings_button">DictateDroid-Einstellungen öffnen</string>
     <string name="descr_keyboard_button">Zur vorherigen Tastatur wechseln</string>
     <string name="descr_space_bar_button">Leerzeichen einfügen</string>
@@ -148,6 +151,7 @@
     <string name="input_view_mode_emoji">Emoji</string>
     <string name="input_view_undo_hint">„Wortgenau“ antippen: wieder der gesprochene Text</string>
     <string name="input_view_rewrite_failed">Wortgenau eingefügt: %1$s</string>
+    <string name="input_view_rewrite_too_long">Länger als 2 Minuten: wortgenau eingefügt</string>
     <string name="descr_mode_switcher">Schreibmodus</string>
     <string name="descr_punctuation_key_comma">Komma einfügen</string>
     <string name="descr_punctuation_key_period">Punkt einfügen</string>

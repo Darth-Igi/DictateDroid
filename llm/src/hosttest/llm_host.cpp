@@ -48,6 +48,13 @@ static std::string read_file(const char * path) {
     return text;
 }
 
+/* Context size like the app's LlmBridge.CONTEXT_TOKENS; LLM_HOST_CONTEXT overrides it for measurements */
+static int context_tokens() {
+    const char * value = std::getenv("LLM_HOST_CONTEXT");
+    const int tokens = value != nullptr ? std::atoi(value) : 0;
+    return tokens > 0 ? tokens : 2048;
+}
+
 int main(int argc, char ** argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: %s <model.gguf> path|fd|fd-nommap|fd-norepack <system.txt> <user.txt> [max_tokens] [temperature] [expected word]\n", argv[0]);
@@ -69,7 +76,7 @@ int main(int argc, char ** argv) {
         const std::string file = "instruction.state";
         auto open_model = [&]() -> llm::Session * {
             const int fd = open(argv[1], O_RDONLY);
-            return fd < 0 ? nullptr : llm::load_fd(fd, 2048, threads);
+            return fd < 0 ? nullptr : llm::load_fd(fd, context_tokens(), threads);
         };
         llm::Session * first = open_model();
         if (first == nullptr) { std::fprintf(stderr, "model did not load\n"); return 1; }
@@ -116,9 +123,9 @@ int main(int argc, char ** argv) {
     if (how.rfind("fd", 0) == 0 || how == "reuse" || how == "prepare") {
         const int fd = open(argv[1], O_RDONLY);
         if (fd < 0) { std::perror("open"); return 1; }
-        session = llm::load_fd(fd, 2048, threads, how != "fd-nommap", how != "fd-norepack");
+        session = llm::load_fd(fd, context_tokens(), threads, how != "fd-nommap", how != "fd-norepack");
     } else {
-        session = llm::load_path(argv[1], 2048, threads);
+        session = llm::load_path(argv[1], context_tokens(), threads);
     }
     if (session == nullptr) { std::fprintf(stderr, "model did not load\n"); return 1; }
     if (how == "fd-pooled" && !llm::configure(session, threads, true, {})) { std::fprintf(stderr, "thread pool failed\n"); return 1; }
@@ -202,7 +209,7 @@ int main(int argc, char ** argv) {
 
         // and from an empty context, to compare
         const int fresh_fd = open(argv[1], O_RDONLY);
-        llm::Session * fresh_session = fresh_fd < 0 ? nullptr : llm::load_fd(fresh_fd, 2048, threads);
+        llm::Session * fresh_session = fresh_fd < 0 ? nullptr : llm::load_fd(fresh_fd, context_tokens(), threads);
         std::string fresh;
         const bool fresh_ok = fresh_session != nullptr && llm::generate(fresh_session, system, second_user, max_tokens, temperature, fresh);
         std::printf("--- second request from an empty context (%s) ---\n%s\n", fresh_ok ? "ok" : "FAILED", fresh.c_str());

@@ -24,7 +24,9 @@ import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
+import android.util.TypedValue
 import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -39,6 +41,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +61,7 @@ import io.github.darthigi.dictatedroid.text.DictationTimings
 import io.github.darthigi.dictatedroid.text.HallucinationFilter
 import io.github.darthigi.dictatedroid.text.InsertionFitter
 import io.github.darthigi.dictatedroid.text.SensitiveField
+import io.github.darthigi.dictatedroid.text.SpeechSections
 import io.github.darthigi.dictatedroid.text.SpeechEngine
 import io.github.darthigi.dictatedroid.text.UndoInsertion
 import io.github.darthigi.dictatedroid.text.WritingMode
@@ -82,6 +86,12 @@ private const val WORD_DELETE_LOOKBACK_CHARS: Int = 256
 /* How far the finger travels for each cursor step of a background swipe — a feel value, roughly the
    key width AOSP-descended keyboards step by on a space-bar slide, not a derived one */
 private const val CURSOR_SWIPE_STEP_DP: Float = 32f
+
+/* Swiping this far up from the mic while holding it locks the recording */
+private const val RECORDING_LOCK_DP: Float = 56f
+
+/* How often a running recording is looked at for a section that can be recognized already */
+private const val SECTION_POLL_MILLIS: Long = 500L
 
 
 /*
@@ -109,6 +119,23 @@ class VoiceInputService: InputMethodService () {
 
     /* The in-flight transcription coroutine; cancelled when the user leaves the input view so it can't commit into another field */
     private var transcriptionJob: Job? = null
+
+    /* Locked by swiping up while holding the mic: releasing no longer stops the recording, a tap does */
+    private var recordingLocked: Boolean = false
+
+    /* Where the finger went down on the mic, and whether this touch ends a locked recording */
+    private var recordTouchStartY: Float = 0f
+    private var touchEndsLockedRecording: Boolean = false
+
+    /* The seconds left, as last shown, so locking can relabel at once */
+    private var recordingSecondsLeft: Int = Keys.MAX_RECORDING_SECONDS
+
+    /* A long dictation is recognized in sections while it is still being recorded (SpeechSections): the job,
+       the texts so far, where the next section starts in the recording, and whether a section failed */
+    private var sectionJob: Job? = null
+    private val sectionTexts: MutableList<String> = mutableListOf()
+    private var sectionStart: Int = 0
+    private var sectionFailed: Boolean = false
 
     /* Gets the language model ready while the user is still speaking */
     private var prepareJob: Job? = null
@@ -303,19 +330,32 @@ class VoiceInputService: InputMethodService () {
                     // consuming the event skips the button's own onTouchEvent, so drive its pressed/ripple visual by hand
                     view.drawableHotspotChanged(event.x, event.y)
                     view.isPressed = true
+                    recordTouchStartY = event.rawY
+                    if (recordingLocked && RecorderHelper.isRecording) {
+                        // a locked recording ends with this tap, on release
+                        touchEndsLockedRecording = true
+                    }
                     // the mic is disabled without the permission, but re-check at action time: a mid-session
                     // revoke while the panel stays shown is not caught by onWindowShown
-                    if (hasRecordAudioPermission()) {
+                    else if (hasRecordAudioPermission()) {
                         startRecording()
                     } else {
                         launchPermissionActivity()
                     }
                     true
                 }
+                MotionEvent.ACTION_MOVE -> {
+                    // swiping up while holding locks the recording, so a long dictation needs no held finger
+                    val lockDistance: Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, RECORDING_LOCK_DP, resources.displayMetrics)
+                    if (RecorderHelper.isRecording && !recordingLocked && recordTouchStartY - event.rawY > lockDistance) lockRecording()
+                    true
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
                     view.performClick() // accompany the touch handling with the accessibility click
-                    stopRecording()
+                    // a locked recording goes on after the swipe's release and stops on the next tap
+                    if (!recordingLocked || touchEndsLockedRecording) stopRecording()
+                    touchEndsLockedRecording = false
                     true
                 }
                 else -> false
@@ -466,6 +506,7 @@ class VoiceInputService: InputMethodService () {
             clearUndo()
             showRecordingState(true)
             startCountdown()
+            startSectionRecognition()
             prepareWritingMode()
         }
     }
@@ -602,7 +643,10 @@ class VoiceInputService: InputMethodService () {
                 // Parakeet detects the language itself: the clean-up then guesses it from the text
                 val language: String? = if (engine == SpeechEngine.PARAKEET) null else resolveTranscriptionLanguage()
                 val startTime: Long = SystemClock.elapsedRealtime()
-                val transcript: String? = WhisperBridge.transcribe(samples, language)
+                // beyond one section the dictation is recognized in sections, most of them already while recording
+                val transcript: String? =
+                    if (samples.size > SpeechSections.LONGEST_SECONDS * SpeechSections.SAMPLE_RATE) recognizeInSections(samples)
+                    else WhisperBridge.transcribe(samples, language)
                 val recognitionMillis: Long = SystemClock.elapsedRealtime() - startTime
                 lastRewriteTiming = null
                 if (transcript != null) {
@@ -728,7 +772,10 @@ class VoiceInputService: InputMethodService () {
 
         var rewritten: String? = null
         val mode: WritingMode = activeWritingMode()
-        if (mode != WritingMode.VERBATIM) {
+        if (mode != WritingMode.VERBATIM && samples.size > Keys.MAX_REWRITE_SECONDS * SpeechSections.SAMPLE_RATE) {
+            // a writing mode would take minutes for this and outgrow the language model's context
+            rewriteHint = getString(R.string.input_view_rewrite_too_long)
+        } else if (mode != WritingMode.VERBATIM) {
             showRewritingState()
             val rewriteStart: Long = SystemClock.elapsedRealtime()
             // never throws except when cancelled (the user left the field): then nothing is committed anywhere
@@ -786,13 +833,98 @@ class VoiceInputService: InputMethodService () {
     private fun startCountdown() {
         countdownJob = serviceScope.launch {
             for (remaining in Keys.MAX_RECORDING_SECONDS downTo 1) {
-                layoutHolder.statusText.text = remaining.toString()
+                recordingSecondsLeft = remaining
+                showRecordingTime()
                 delay(1000L)
             }
             // cap reached — clear first so stopRecording's cancel is a no-op, then stop exactly like a release
             countdownJob = null
             stopRecording()
         }
+    }
+
+
+    /* Shows the time left as m:ss with what the mic does now: swipe up to lock, or tap to stop once locked */
+    private fun showRecordingTime() {
+        if (!::layoutHolder.isInitialized) return
+        val time: String = String.format(Locale.ROOT, "%d:%02d", recordingSecondsLeft / 60, recordingSecondsLeft % 60)
+        layoutHolder.statusText.text =
+            getString(if (recordingLocked) R.string.input_view_recording_locked else R.string.input_view_recording_lock_hint, time)
+    }
+
+
+    /* Locks the running recording: the mic turns into a stop button */
+    private fun lockRecording() {
+        recordingLocked = true
+        layoutHolder.recordButton.setText(R.string.record_button_stop)
+        layoutHolder.recordButton.setIconResource(R.drawable.ic_stop_24)
+        layoutHolder.recordButton.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        showRecordingTime()
+    }
+
+
+    /* Back to push-to-talk after a recording ends */
+    private fun unlockRecording() {
+        if (!recordingLocked) return
+        recordingLocked = false
+        touchEndsLockedRecording = false
+        if (!::layoutHolder.isInitialized) return
+        layoutHolder.recordButton.setText(R.string.record_button_label)
+        layoutHolder.recordButton.setIconResource(R.drawable.ic_mic_24)
+    }
+
+
+    /* Starts looking at the running recording for sections that can be recognized already */
+    private fun startSectionRecognition() {
+        sectionJob?.cancel()
+        sectionTexts.clear()
+        sectionStart = 0
+        sectionFailed = false
+        val longest: Int = (SpeechSections.LONGEST_SECONDS * SpeechSections.SAMPLE_RATE).toInt()
+        sectionJob = serviceScope.launch {
+            while (RecorderHelper.isRecording) {
+                delay(SECTION_POLL_MILLIS)
+                val count: Int = RecorderHelper.sampleCount
+                if (count - sectionStart <= longest) continue
+                val audio: FloatArray = RecorderHelper.samples(sectionStart, count)
+                val cut: Int = SpeechSections.nextCut(audio, 0, audio.size, final = false) ?: continue
+                // a model that is not usable is reported once the recording ends
+                if (!recognizeSection(audio.copyOf(cut))) break
+                sectionStart += cut
+            }
+        }
+    }
+
+
+    /* Recognizes one section and keeps its text; false when the speech model cannot be used */
+    private suspend fun recognizeSection(samples: FloatArray): Boolean {
+        if (!WhisperBridge.ensureModelLoaded(this)) return false
+        val engine: SpeechEngine = WhisperBridge.loadedEngine ?: SpeechEngine.WHISPER
+        val language: String? = if (engine == SpeechEngine.PARAKEET) null else resolveTranscriptionLanguage()
+        val text: String? = WhisperBridge.transcribe(samples, language)
+        if (text == null) {
+            sectionFailed = true
+            return true
+        }
+        // a section with only a pause or noise must not add an invented "Thank you."
+        val kept: String = TranscriptProcessor.withoutHallucinations(text, samples, engine).trim()
+        if (kept.isNotEmpty()) sectionTexts.add(kept)
+        return true
+    }
+
+
+    /* The text of a long dictation: the sections recognized while recording, then the rest. Null when nothing
+       could be recognized because every section failed */
+    private suspend fun recognizeInSections(samples: FloatArray): String? {
+        // the job ends with the recording, after the section it may be on
+        sectionJob?.join()
+        sectionJob = null
+        for (cut in SpeechSections.cuts(samples, sectionStart)) {
+            recognizeSection(samples.copyOfRange(sectionStart, cut))
+            sectionStart = cut
+        }
+        if (sectionTexts.isEmpty() && sectionFailed) return null
+        return sectionTexts.joinToString(" ")
     }
 
 
@@ -808,6 +940,8 @@ class VoiceInputService: InputMethodService () {
         if (!RecorderHelper.isRecording) return
         cancelCountdown()
         RecorderHelper.cancel()
+        sectionJob?.cancel()
+        sectionJob = null
         showRecordingState(false)
     }
 
@@ -816,6 +950,7 @@ class VoiceInputService: InputMethodService () {
     private fun showRecordingState(recording: Boolean) {
         if (!::layoutHolder.isInitialized) return
         recordingShown = recording
+        if (!recording) unlockRecording()
         layoutHolder.statusGroup.visibility = if (recording) View.VISIBLE else View.INVISIBLE
         applyModeButtonState()
     }

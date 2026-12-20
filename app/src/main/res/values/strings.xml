@@ -158,6 +158,9 @@
 
     <!-- input view: control labels and content descriptions -->
     <string name="record_button_label">Hold to talk</string>
+    <string name="record_button_stop">Stop</string>
+    <string name="input_view_recording_lock_hint">%1$s · swipe up to lock</string>
+    <string name="input_view_recording_locked">%1$s · locked, tap to stop</string>
     <string name="descr_settings_button">Open DictateDroid settings</string>
     <string name="descr_keyboard_button">Switch to previous keyboard</string>
     <string name="descr_space_bar_button">Insert a space</string>
@@ -175,6 +178,7 @@
     <string name="input_view_mode_emoji">Emoji</string>
     <string name="input_view_undo_hint">Tap “Word for word” to put back what you said</string>
     <string name="input_view_rewrite_failed">Inserted word for word: %1$s</string>
+    <string name="input_view_rewrite_too_long">Longer than 2 minutes: inserted word for word</string>
     <string name="descr_mode_switcher">Writing mode</string>
 
     <!-- input view: punctuation popup on the space key. The first four are the characters the

@@ -44,13 +44,19 @@ object RecorderHelper {
     /* PCM 16-bit peak — normalizes captured shorts into whisper's expected [-1, 1] float range */
     private const val PCM_16_BIT_PEAK: Float = 32768.0f
 
+    /* The buffer starts with room for this many seconds and doubles when needed (5 minutes: 9.6 MB) */
+    private const val INITIAL_SECONDS: Int = 30
+
 
     /* The blocking AudioRecord.read loop runs here, never on the main thread */
     private val recorderScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 
-    /* Recorded PCM chunks, filled by the read loop and drained on stop; reset at the start of each recording */
-    private var recordedChunks: MutableList<ShortArray> = mutableListOf()
+    /* Recorded PCM, filled by the read loop and drained on stop; reset at the start of each recording. Guarded by
+       [lock]: a long dictation is read in sections while it is still being recorded */
+    private val lock = Any()
+    private var recorded: ShortArray = ShortArray(0)
+    private var recordedCount: Int = 0
 
     /* The running read loop; joined on stop */
     private var recordingJob: Job? = null
@@ -61,6 +67,18 @@ object RecorderHelper {
 
     /* Whether a recording is currently in progress */
     val isRecording: Boolean get() = recording
+
+
+    /* How many samples the running recording holds so far */
+    val sampleCount: Int get() = synchronized(lock) { recordedCount }
+
+
+    /* A copy of the samples from..to of the running recording, as normalized floats */
+    fun samples(from: Int, to: Int): FloatArray = synchronized(lock) {
+        val end: Int = to.coerceAtMost(recordedCount)
+        val start: Int = from.coerceIn(0, end)
+        FloatArray(end - start) { index -> recorded[start + index] / PCM_16_BIT_PEAK }
+    }
 
 
     /* Starts capturing microphone audio — returns false if the recorder cannot be initialized */
@@ -86,7 +104,10 @@ object RecorderHelper {
             record.release()
             return false
         }
-        recordedChunks = mutableListOf()
+        synchronized(lock) {
+            recorded = ShortArray(SAMPLE_RATE * INITIAL_SECONDS)
+            recordedCount = 0
+        }
         recording = true
         record.startRecording()
         // read on the IO dispatcher; the loop owns the recorder and releases it when it exits (stop, cancel, or error)
@@ -103,7 +124,7 @@ object RecorderHelper {
             while (recording) {
                 val count: Int = record.read(buffer, 0, buffer.size)
                 if (count > 0) {
-                    recordedChunks.add(buffer.copyOf(count))
+                    append(buffer, count)
                 } else if (count < 0) {
                     Log.e(TAG, "AudioRecord read error ($count) — stopping.")
                     recording = false
@@ -114,6 +135,14 @@ object RecorderHelper {
             record.release()
             Log.v(TAG, "Recorder released after ${SystemClock.elapsedRealtime() - startTime} ms of capture.")
         }
+    }
+
+
+    /* Appends what the read loop got, growing the buffer by doubling */
+    private fun append(buffer: ShortArray, count: Int) = synchronized(lock) {
+        if (recordedCount + count > recorded.size) recorded = recorded.copyOf(maxOf(recorded.size * 2, recordedCount + count))
+        System.arraycopy(buffer, 0, recorded, recordedCount, count)
+        recordedCount += count
     }
 
 
@@ -136,18 +165,12 @@ object RecorderHelper {
     }
 
 
-    /* Concatenates the recorded PCM chunks into a single normalized float array — called after the read loop has stopped */
-    private fun drainToFloatArray(): FloatArray {
-        val total: Int = recordedChunks.sumOf { it.size }
-        val samples = FloatArray(total)
-        var index = 0
-        for (chunk in recordedChunks) {
-            for (sample in chunk) {
-                samples[index++] = sample / PCM_16_BIT_PEAK
-            }
-        }
-        recordedChunks = mutableListOf()
-        return samples
+    /* The recorded PCM as one normalized float array, then frees the buffer — called after the read loop has stopped */
+    private fun drainToFloatArray(): FloatArray = synchronized(lock) {
+        val samples = FloatArray(recordedCount) { index -> recorded[index] / PCM_16_BIT_PEAK }
+        recorded = ShortArray(0)
+        recordedCount = 0
+        samples
     }
 
 }

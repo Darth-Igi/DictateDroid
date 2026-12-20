@@ -71,10 +71,12 @@ object LlmBridge {
 
     /* GGUF files start with the ASCII bytes "GGUF" */
 
-    /* Tokens the model may look at: instruction (about 500) + a 30-second dictation + the answer */
+    /* Tokens the model may look at: instruction (about 500) + a dictation of up to 2 minutes (about 450, measured
+       with Gemma 3 4B: 945 tokens of request, 458 of answer for 324 spoken words) + the answer */
     private const val CONTEXT_TOKENS: Int = 2048
     private const val TEMPERATURE: Float = 0.2f
-    private const val GENERATION_TIMEOUT_MILLIS: Long = 90_000L
+    /* A 2-minute dictation takes about a minute on a phone writing 8 tokens a second */
+    private const val GENERATION_TIMEOUT_MILLIS: Long = 150_000L
 
     /* Below the app's cache directory: the read instructions of the writing modes, see InstructionCache */
     private const val INSTRUCTION_DIRECTORY: String = "llm-instructions"
@@ -181,7 +183,7 @@ object LlmBridge {
         applyTuning(tuning)
 
         // an answer is about as long as the dictation; leave room for a longer rewording, never the whole context
-        val maxTokens: Int = (transcript.length / 2 + 120).coerceIn(160, 700)
+        val maxTokens: Int = (transcript.length / 2 + 120).coerceIn(160, 900)
         val activeHandle: Long = handle
         // stop the native loop when the caller goes away (field left, keyboard closed) or after the timeout
         val canceller = coroutineContext.job.invokeOnCompletion { cause -> if (cause != null) LlmNative.cancel(activeHandle) }
