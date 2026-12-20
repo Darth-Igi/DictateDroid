@@ -55,11 +55,12 @@ class SpeechSectionsTest {
     }
 
     @Test
-    fun fiveMinutesBecomeSectionsThatCoverEverything() {
-        val pauses = (1..60).map { it * 5.0 - 0.7 }
-        val samples = speech(300.0, pauses)
+    fun twoMinutesBecomeSectionsThatCoverEverything() {
+        // two minutes, not five: this test also runs on an emulator whose app heap may only grow to 16 MB
+        val pauses = (1..24).map { it * 5.0 - 0.7 }
+        val samples = speech(120.0, pauses)
         val cuts = SpeechSections.cuts(samples)
-        assertTrue(cuts.size in 11..15)
+        assertTrue(cuts.size in 5..6)
         assertEquals(samples.size, cuts.last())
         assertEquals(cuts.sorted(), cuts)
         // every cut lands in a pause
