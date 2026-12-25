@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.darthigi.dictatedroid"
         minSdk = 29
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.7.0"
+        versionCode = 17
+        versionName = "0.7.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -93,6 +93,9 @@ private const val RECORDING_LOCK_DP: Float = 56f
 /* How often a running recording is looked at for a section that can be recognized already */
 private const val SECTION_POLL_MILLIS: Long = 500L
 
+/* Past the writing-mode limit by this much the recording surely counts as too long, and the model can go */
+private const val REWRITE_LIMIT_MARGIN_SECONDS: Int = 5
+
 
 /*
  * VoiceInputService class
@@ -119,6 +122,9 @@ class VoiceInputService: InputMethodService () {
 
     /* The in-flight transcription coroutine; cancelled when the user leaves the input view so it can't commit into another field */
     private var transcriptionJob: Job? = null
+
+    /* Stands for the running dictation towards LlmBridge, which keeps its model loaded until the dictation ends */
+    private var dictation: Any = Any()
 
     /* Locked by swiping up while holding the mic: releasing no longer stops the recording, a tap does */
     private var recordingLocked: Boolean = false
@@ -507,6 +513,8 @@ class VoiceInputService: InputMethodService () {
             showRecordingState(true)
             startCountdown()
             startSectionRecognition()
+            dictation = Any()
+            LlmBridge.hold(dictation)
             prepareWritingMode()
         }
     }
@@ -612,7 +620,8 @@ class VoiceInputService: InputMethodService () {
         if (!RecorderHelper.isRecording) return
         cancelCountdown()
         showRecordingState(false)
-        transcriptionJob = serviceScope.launch {
+        val ending: Any = dictation
+        val job: Job = serviceScope.launch {
             val samples: FloatArray = RecorderHelper.stop()
             Log.i(TAG, "Push-to-talk captured ${samples.size} samples.")
             // skip the phantom zero-sample capture (the cap+release double-stop edge) — no point loading the model for it
@@ -620,6 +629,9 @@ class VoiceInputService: InputMethodService () {
                 transcribe(samples)
             }
         }
+        transcriptionJob = job
+        // also when nothing was recognized or the field was left
+        job.invokeOnCompletion { LlmBridge.endHold(ending) }
     }
 
 
@@ -835,6 +847,8 @@ class VoiceInputService: InputMethodService () {
             for (remaining in Keys.MAX_RECORDING_SECONDS downTo 1) {
                 recordingSecondsLeft = remaining
                 showRecordingTime()
+                // too long for a writing mode by now: give the language model's memory back to the recognition
+                if (Keys.MAX_RECORDING_SECONDS - remaining == Keys.MAX_REWRITE_SECONDS + REWRITE_LIMIT_MARGIN_SECONDS) LlmBridge.releaseAsync()
                 delay(1000L)
             }
             // cap reached — clear first so stopRecording's cancel is a no-op, then stop exactly like a release
@@ -942,6 +956,7 @@ class VoiceInputService: InputMethodService () {
         RecorderHelper.cancel()
         sectionJob?.cancel()
         sectionJob = null
+        LlmBridge.endHold(dictation)
         showRecordingState(false)
     }
 

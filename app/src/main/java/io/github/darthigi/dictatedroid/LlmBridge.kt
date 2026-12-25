@@ -83,6 +83,8 @@ object LlmBridge {
 
     /* How long an unused model stays in memory before it is released */
     private const val IDLE_RELEASE_MILLIS: Long = 60_000L
+    /* The time in effect; only the device test shortens it */
+    @Volatile internal var idleReleaseMillis: Long = IDLE_RELEASE_MILLIS
 
     /* All native access runs here, one task at a time */
     private val llmDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -92,6 +94,9 @@ object LlmBridge {
     private var handle: Long = 0L
     private var loadedModelUri: String? = null
     private var idleReleaseJob: Job? = null
+    /* The dictation that needs the model kept, from the start of its recording until its text is inserted; null
+       when there is none. Speaking for longer than the idle time must not release the model prepared for it. */
+    private var heldFor: Any? = null
     private var lastDiagnostics: Diagnostics? = null
     private var appliedTuning: Tuning? = null
     /* The instruction (system text) the model's context holds right now; null when empty or unknown. Another
@@ -495,10 +500,37 @@ object LlmBridge {
     }
 
 
+    /* Keeps the model in memory for a dictation; a later dictation takes over the hold */
+    fun hold(dictation: Any) {
+        engineScope.launch {
+            heldFor = dictation
+            idleReleaseJob?.cancel()
+        }
+    }
+
+
+    /* The dictation is over, whatever became of it: from now on the model counts as idle. Ignored when a newer
+       dictation holds the model already. */
+    fun endHold(dictation: Any) {
+        engineScope.launch {
+            if (heldFor !== dictation) return@launch
+            heldFor = null
+            if (handle != 0L) scheduleIdleRelease()
+        }
+    }
+
+
+    /* Whether a model is in memory right now (device test) */
+    internal suspend fun isModelLoaded(): Boolean = withContext(llmDispatcher) { handle != 0L }
+
+
+    /* Releases the model after the idle time — only call while on llmDispatcher. Does nothing while a dictation
+       holds the model: endHold starts the clock then. */
     private fun scheduleIdleRelease() {
         idleReleaseJob?.cancel()
+        if (heldFor != null) return
         idleReleaseJob = engineScope.launch {
-            delay(IDLE_RELEASE_MILLIS)
+            delay(idleReleaseMillis)
             releaseHandle()
             Log.i(TAG, "Language model released after idling.")
         }
